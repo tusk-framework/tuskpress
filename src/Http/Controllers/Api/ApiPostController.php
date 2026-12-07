@@ -84,10 +84,15 @@ class ApiPostController
         return Response::json($this->formatPost($post, $canViewPrivate));
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function formatPost(\TuskPress\Domain\Post\Post $post, bool $canViewProtected = false): array
     {
         $siteUrl = rtrim($this->optionRepo->get('siteurl', 'http://localhost:8000'), '/');
         $homeUrl = rtrim($this->optionRepo->get('home', $siteUrl), '/');
+        $postId = $post->id->value ?? $post->idValue ?? 0;
+        $authorId = $post->authorId->value ?? $post->authorIdValue;
 
         $isProtected = $post->isPasswordProtected();
         if ($isProtected && !$canViewProtected) {
@@ -106,7 +111,7 @@ class ApiPostController
         }
 
         return [
-            'id'          => $post->id->value,
+            'id'          => $postId,
             'date'        => $post->createdAt->format('Y-m-d\TH:i:s'),
             'date_gmt'    => $post->createdAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s'),
             'modified'    => $post->updatedAt->format('Y-m-d\TH:i:s'),
@@ -118,15 +123,15 @@ class ApiPostController
             'title'       => ['rendered' => htmlspecialchars($post->title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')],
             'content'     => ['rendered' => $renderedContent, 'protected' => $isProtected],
             'excerpt'     => ['rendered' => $excerptText, 'protected' => $isProtected],
-            'author'      => $post->authorId->value,
+            'author'      => $authorId,
             'comment_status' => $post->commentStatus,
             'ping_status'   => $post->pingStatus,
             'categories'    => [],
             'tags'          => [],
             '_links' => [
-                'self'       => [['href' => $siteUrl . '/wp-json/wp/v2/posts/' . $post->id->value]],
+                'self'       => [['href' => $siteUrl . '/wp-json/wp/v2/posts/' . $postId]],
                 'collection' => [['href' => $siteUrl . '/wp-json/wp/v2/posts']],
-                'author'     => [['href' => $siteUrl . '/wp-json/wp/v2/users/' . $post->authorId->value]],
+                'author'     => [['href' => $siteUrl . '/wp-json/wp/v2/users/' . $authorId]],
             ],
         ];
     }

@@ -42,7 +42,7 @@ enum UserRole: string
 
     /**
      * Capabilities of this role (compatible with WP capabilities).
-     * @return string[]
+     * @return array<string, bool>
      */
     public function capabilities(): array
     {

@@ -45,6 +45,10 @@ class SessionGuard implements GuardInterface
 
     public function login(UserInterface $user): void
     {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+
         $this->setUser($user);
         $_SESSION['tuskpress_user_id'] = $user->getIdentifier();
     }
@@ -53,5 +57,9 @@ class SessionGuard implements GuardInterface
     {
         $this->user = null;
         unset($_SESSION['tuskpress_user_id']);
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
     }
 }

@@ -29,7 +29,7 @@ class ThemeEngine
     ) {
         $rawTheme = (string) $this->optionRepository->get('template', 'tusk-modern');
         $this->themeName = $this->sanitizeThemeName($rawTheme);
-        $themesDir = WP_CONTENT_DIR . '/themes';
+        $themesDir = (defined('WP_CONTENT_DIR') ? (string) constant('WP_CONTENT_DIR') : dirname(__DIR__, 2) . '/public/wp-content') . '/themes';
         $themesRoot = realpath($themesDir);
         $resolvedThemeDir = $themesRoot !== false
             ? realpath($themesRoot . DIRECTORY_SEPARATOR . $this->themeName)
@@ -82,7 +82,7 @@ class ThemeEngine
         if ($slug !== '') {
             $candidates[] = "page-{$slug}.php";
         }
-        $candidates[] = "page-{$post->id->value}.php";
+        $candidates[] = 'page-' . ($post->id->value ?? $post->idValue ?? 0) . '.php';
         $candidates[] = 'page.php';
         $candidates[] = 'singular.php';
         $candidates[] = 'index.php';
@@ -211,9 +211,13 @@ class ThemeEngine
 
     public function getThemeUri(): string
     {
-        return WP_CONTENT_URL . '/themes/' . $this->themeName;
+        $contentUrl = defined('WP_CONTENT_URL') ? (string) constant('WP_CONTENT_URL') : '/wp-content';
+        return $contentUrl . '/themes/' . $this->themeName;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function getThemeData(): array
     {
         $styleFile = $this->themeDir . '/style.css';
@@ -222,6 +226,9 @@ class ThemeEngine
         }
 
         $content = file_get_contents($styleFile, false, null, 0, 4096);
+        if ($content === false) {
+            return ['Name' => $this->themeName];
+        }
         $headers = [
             'Name'        => 'Theme Name',
             'Version'     => 'Version',
@@ -244,6 +251,9 @@ class ThemeEngine
     // Private helpers
     // =========================================================
 
+    /**
+     * @param array<int, string> $candidates
+     */
     private function findTemplate(array $candidates): string
     {
         $baseThemeDir = realpath($this->themeDir);
@@ -281,6 +291,9 @@ class ThemeEngine
         return preg_match('/\A[a-z0-9-]+\z/', $slug) === 1 ? $slug : '';
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function renderFallback(array $data = []): string
     {
         return '<!DOCTYPE html><html><head><title>TuskPress</title></head><body>

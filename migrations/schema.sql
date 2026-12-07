@@ -184,20 +184,6 @@ CREATE TABLE IF NOT EXISTS `wp_commentmeta` (
 -- Dados iniciais obrigatórios
 -- ============================================================
 
--- Default administrator user (password: admin — CHANGE after installation)
-INSERT IGNORE INTO `wp_users`
-  (`ID`, `user_login`, `user_pass`, `user_nicename`, `user_email`, `user_url`, `user_registered`, `display_name`)
-VALUES
-  (1, 'admin', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin', 'admin@example.com', '', NOW(), 'Administrador');
-
--- Administrator user roles
-INSERT IGNORE INTO `wp_usermeta` (`user_id`, `meta_key`, `meta_value`) VALUES
-  (1, 'wp_capabilities', 'a:1:{s:13:"administrator";b:1;}'),
-  (1, 'wp_user_level',   '10'),
-  (1, 'nickname',        'admin'),
-  (1, 'first_name',      'Admin'),
-  (1, 'last_name',       '');
-
 -- Opções padrão do site
 INSERT IGNORE INTO `wp_options` (`option_name`, `option_value`, `autoload`) VALUES
   ('siteurl',               'http://localhost:8000',   'yes'),

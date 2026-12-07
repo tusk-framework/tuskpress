@@ -51,12 +51,13 @@ class User implements UserInterface
 
     public UserRole $role = UserRole::Subscriber;
 
+    /** @var array<string, mixed> */
     public array $meta = [];
 
     #[ORM\PostLoad]
     public function onPostLoad(): void
     {
-        $this->id = new UserId($this->idValue);
+        $this->id = $this->idValue !== null ? new UserId($this->idValue) : null;
         // In a real system, the role would come from user_meta (wp_capabilities).
         // Here we assume admin if ID == 1 just for MVP.
         $this->role = ($this->idValue === 1) ? UserRole::Administrator : UserRole::Subscriber;

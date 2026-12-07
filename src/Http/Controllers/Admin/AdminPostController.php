@@ -162,11 +162,11 @@ class AdminPostController
         $status  = PostStatus::tryFrom($body['post_status'] ?? 'draft') ?? PostStatus::Draft;
         $type    = PostType::tryFrom($body['post_type'] ?? 'post') ?? PostType::Post;
         
-        $rawSlug = $body['post_name'] ?? '';
-        $slug = $rawSlug ? preg_replace('/[^a-z0-9]+/', '-', strtolower($rawSlug)) : preg_replace('/[^a-z0-9]+/', '-', strtolower($title));
-        $slug = trim($slug, '-');
+        $rawSlug = (string) ($body['post_name'] ?? '');
+        $slug = $rawSlug !== '' ? preg_replace('/[^a-z0-9]+/', '-', strtolower($rawSlug)) : preg_replace('/[^a-z0-9]+/', '-', strtolower($title));
+        $slug = trim($slug ?? '', '-');
 
-        $userId = new \TuskPress\Domain\User\UserId($user->getIdentifier());
+        $userId = new \TuskPress\Domain\User\UserId((int) $user->getIdentifier());
 
         if ($postId > 0) {
             $existing = $this->postRepository->findById(new PostId($postId));
@@ -184,7 +184,7 @@ class AdminPostController
                 $existing->updatedAtGmt = new \DateTimeImmutable();
                 
                 $saved = $this->postRepository->save($existing);
-                return Response::redirect('/wp-admin/post?post=' . $saved->id->value . '&action=edit&message=1');
+                return Response::redirect('/wp-admin/post?post=' . ($saved->id->value ?? 0) . '&action=edit&message=1');
             }
         }
 
@@ -201,7 +201,7 @@ class AdminPostController
         );
 
         $saved = $this->postRepository->save($post);
-        return Response::redirect('/wp-admin/post?post=' . $saved->id->value . '&action=edit&message=6');
+        return Response::redirect('/wp-admin/post?post=' . ($saved->id->value ?? 0) . '&action=edit&message=6');
     }
 
     // =========================================================
@@ -238,6 +238,10 @@ class AdminPostController
     // Renderização (Admin UI)
     // =========================================================
 
+    /**
+     * @param array<int, Post> $posts
+     * @param array<string, int> $counts
+     */
     private function renderPostList(
         array $posts,
         array $counts,
@@ -254,7 +258,8 @@ class AdminPostController
         $csrfField = CsrfMiddleware::field();
         $rowsHtml = '';
         foreach ($posts as $post) {
-            $editUrl = '/wp-admin/post?post=' . $post->id->value . '&action=edit';
+            $postIdValue = $post->id->value ?? $post->idValue ?? 0;
+            $editUrl = '/wp-admin/post?post=' . $postIdValue . '&action=edit';
             $viewUrl = '/' . htmlspecialchars($post->slug, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $title   = htmlspecialchars($post->title ?: '(untitled)', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $date    = $post->createdAt->format('d/m/Y');
@@ -279,7 +284,7 @@ class AdminPostController
                         <span style="color: var(--border);">|</span>
                         <form method="POST" action="/wp-admin/post/trash" style="display:inline;" data-confirm="Move to trash?">
                             {$csrfField}
-                            <input type="hidden" name="post" value="{$post->id->value}">
+                            <input type="hidden" name="post" value="{$postIdValue}">
                             <button type="submit" style="background:none;border:none;padding:0;cursor:pointer;color: var(--danger);font-size:12px;">Trash</button>
                         </form>
                         <span style="color: var(--border);">|</span>
@@ -360,7 +365,7 @@ class AdminPostController
         $title       = $post ? htmlspecialchars($post->title, ENT_QUOTES, 'UTF-8') : '';
         $slug        = $post ? htmlspecialchars($post->slug, ENT_QUOTES, 'UTF-8') : '';
         $excerpt     = $post ? htmlspecialchars($post->excerpt, ENT_QUOTES, 'UTF-8') : '';
-        $postId      = $post ? $post->id->value : 0;
+        $postId      = $post?->id->value ?? 0;
         $postType    = $type->value;
         $typeLabel   = $type === PostType::Page ? 'Page' : 'Post';
 
@@ -370,7 +375,7 @@ class AdminPostController
 
         // The content must be JSON for Editor.js, or an empty string.
         // If it's not valid JSON (legacy), let's encapsulate it in a paragraph block.
-        $contentRaw = $post?->content ?? '';
+        $contentRaw = $post !== null ? $post->content : '';
         $decoded = $contentRaw !== '' ? json_decode($contentRaw, true) : null;
         if (is_array($decoded)) {
             $editorPayload = $decoded;

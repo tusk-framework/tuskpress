@@ -15,7 +15,7 @@ use TuskPress\Infrastructure\Persistence\MySqlPostRepository;
 class PublishScheduledPostJob
 {
     /**
-     * @param array $payload ['post_id' => int]
+     * @param array<string, mixed> $payload ['post_id' => int]
      */
     public function handle(array $payload, MySqlPostRepository $postRepository, \TuskPress\Plugin\HookBus $hookBus): void
     {

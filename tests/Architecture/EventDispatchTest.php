@@ -17,13 +17,24 @@ final class EventDispatchTest extends TestCase
         $application = require dirname(__DIR__, 2).'/bootstrap/app.php';
         $title = 'dispatch-regression-'.bin2hex(random_bytes(8));
         $event = new PostSavedEvent(new Post(id: new PostId(42), title: $title));
-        $log = sys_get_temp_dir().'/tuskpress_audit.log';
-        $offset = is_file($log) ? filesize($log) : 0;
+        $log = tempnam(sys_get_temp_dir(), 'tuskpress-audit-');
+        self::assertIsString($log);
+        $previousErrorLog = ini_set('error_log', $log);
 
-        $application->container()->get(EventDispatcherInterface::class)->dispatch($event);
+        try {
+            $application->container()->get(EventDispatcherInterface::class)->dispatch($event);
 
-        self::assertFileExists($log, 'Dispatch did not invoke AuditLogger.');
-        $output = file_get_contents($log, false, null, $offset);
-        self::assertStringContainsString("Post Saved: ID 42, Title '{$title}'", $output);
+            self::assertFileExists($log, 'Dispatch did not invoke AuditLogger.');
+            $output = file_get_contents($log);
+            self::assertIsString($output);
+            self::assertStringContainsString("Post Saved: ID 42, Title '{$title}'", $output);
+        } finally {
+            if ($previousErrorLog !== false) {
+                ini_set('error_log', $previousErrorLog);
+            }
+            if (is_file($log)) {
+                unlink($log);
+            }
+        }
     }
 }

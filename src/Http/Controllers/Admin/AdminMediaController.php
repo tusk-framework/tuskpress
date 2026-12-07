@@ -217,7 +217,7 @@ class AdminMediaController
             mkdir($uploadsDir, 0755, true);
         }
 
-        $userId = new UserId($user->getIdentifier());
+        $userId = new UserId((int) $user->getIdentifier());
 
         $savedCount = 0;
 

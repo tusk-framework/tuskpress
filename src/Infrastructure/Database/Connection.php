@@ -43,6 +43,7 @@ class Connection
 
     /**
      * Executes a SELECT query and returns all results.
+     * @param array<int|string, mixed> $bindings
      * @return array<int, array<string, mixed>>
      */
     public function select(string $sql, array $bindings = []): array
@@ -54,6 +55,7 @@ class Connection
 
     /**
      * Executes a SELECT query and returns only the first result.
+     * @param array<int|string, mixed> $bindings
      * @return array<string, mixed>|null
      */
     public function selectOne(string $sql, array $bindings = []): ?array
@@ -66,6 +68,7 @@ class Connection
 
     /**
      * Executes an INSERT and returns the generated ID.
+     * @param array<int|string, mixed> $bindings
      */
     public function insert(string $sql, array $bindings = []): int
     {
@@ -76,6 +79,7 @@ class Connection
 
     /**
      * Executes UPDATE/DELETE and returns the number of affected rows.
+     * @param array<int|string, mixed> $bindings
      */
     public function statement(string $sql, array $bindings = []): int
     {
@@ -86,6 +90,7 @@ class Connection
 
     /**
      * Returns the value of a single column of the first row.
+     * @param array<int|string, mixed> $bindings
      */
     public function scalar(string $sql, array $bindings = []): mixed
     {

@@ -17,9 +17,10 @@ use Tusk\Web\Http\Response;
 use TuskPress\Domain\Post\PostQuery;
 use TuskPress\Domain\Post\PostStatus;
 use TuskPress\Domain\Post\PostType;
+use Psr\Http\Message\ResponseInterface;
+use TuskPress\Domain\Post\Post;
 use TuskPress\Infrastructure\Persistence\MySqlPostRepository;
 use TuskPress\Infrastructure\Persistence\MySqlUserRepository;
-use TuskPress\Infrastructure\Persistence\MySqlCommentRepository;
 
 /**
  * AdminDashboardController — Painel principal do WordPress.
@@ -33,14 +34,13 @@ class AdminDashboardController
     public function __construct(
         private readonly MySqlPostRepository    $postRepository,
         private readonly MySqlUserRepository    $userRepository,
-        private readonly MySqlCommentRepository $commentRepository,
         private readonly \Tusk\Security\Contract\GuardInterface $guard,
         private readonly \TuskPress\Infrastructure\Persistence\MySqlOptionRepository $optionRepo
     ) {}
 
     #[Route('/wp-admin', methods: ['GET'])]
     #[Route('/wp-admin/index', methods: ['GET'])]
-    public function index(Request $request): Response
+    public function index(Request $request): ResponseInterface
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login?redirect_to=/wp-admin/');
@@ -70,11 +70,15 @@ class AdminDashboardController
         return Response::html($this->renderDashboard($username, $stats, $recentPosts, $siteName));
     }
 
+    /**
+     * @param array<string, int> $stats
+     * @param array<int, Post> $recentPosts
+     */
     private function renderDashboard(string $username, array $stats, array $recentPosts, string $siteName): string
     {
         $postsHtml = '';
         foreach ($recentPosts as $post) {
-            $editUrl   = '/wp-admin/post?post=' . $post->id->value . '&action=edit';
+            $editUrl   = '/wp-admin/post?post=' . ($post->id->value ?? $post->idValue ?? 0) . '&action=edit';
             $title     = htmlspecialchars($post->title ?: '(sem título)', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $date      = $post->updatedAt->format('d/m/Y H:i');
             $statusBadge = match ($post->status) {

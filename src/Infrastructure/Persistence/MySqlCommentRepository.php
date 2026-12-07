@@ -4,34 +4,44 @@ declare(strict_types=1);
 
 namespace TuskPress\Infrastructure\Persistence;
 
+use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\EntityManagerInterface;
 use Tusk\Contracts\Attributes\Service;
-
-use TuskPress\Infrastructure\Database\Connection;
 
 /**
  * MySqlCommentRepository — Manages comments (wp_comments).
- * Stub implementation to complete bootstrap.
  */
-#[Service]
+#[Service(scope: 'request')]
 class MySqlCommentRepository
 {
-    public function __construct(private readonly Connection $db) {}
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly string $tablePrefix = 'wp_',
+    ) {}
 
     public function count(string $status = 'approve'): int
     {
-        return (int) $this->db->scalar(
-            "SELECT COUNT(*) FROM {$this->db->table('comments')} WHERE comment_approved = ?",
+        $table = $this->tablePrefix . 'comments';
+        $count = $this->em->getConnection()->fetchOne(
+            "SELECT COUNT(*) FROM {$table} WHERE comment_approved = ?",
             [$status]
         );
+
+        return is_numeric($count) ? (int) $count : 0;
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
     public function findAll(int $perPage = 20, int $page = 1): array
     {
-        $offset = ($page - 1) * $perPage;
-        return $this->db->select(
-            "SELECT * FROM {$this->db->table('comments')}
-             ORDER BY comment_date DESC LIMIT ? OFFSET ?",
-            [$perPage, $offset]
+        $table = $this->tablePrefix . 'comments';
+        $offset = max(0, ($page - 1) * $perPage);
+
+        return $this->em->getConnection()->fetchAllAssociative(
+            "SELECT * FROM {$table} ORDER BY comment_date DESC LIMIT ? OFFSET ?",
+            [$perPage, $offset],
+            [ParameterType::INTEGER, ParameterType::INTEGER]
         );
     }
 }

@@ -23,6 +23,13 @@ RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoload
 COPY . .
 RUN composer check-platform-reqs --no-dev
 
+RUN groupadd -r tusk \
+    && useradd -r -g tusk -d /app -s /sbin/nologin tusk \
+    && mkdir -p /app/.tusk/runtime /app/public/wp-content/uploads \
+    && chown -R tusk:tusk /app
+
+USER tusk
+
 EXPOSE 8080
 
 CMD ["tusk", "start"]

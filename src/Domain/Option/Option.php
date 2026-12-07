@@ -13,6 +13,7 @@ class Option
     #[ORM\Id]
     #[ORM\Column(name: "option_id", type: "integer", options: ["unsigned" => true])]
     #[ORM\GeneratedValue]
+    /** @phpstan-ignore property.unusedType */
     private ?int $id = null;
 
     #[ORM\Column(name: "option_name", type: "string", length: 191, unique: true)]
