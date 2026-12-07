@@ -45,7 +45,7 @@ final class DockerContractTest extends TestCase
         $dockerfile = file_get_contents($this->root.'/Dockerfile');
 
         self::assertIsString($dockerfile);
-        self::assertStringContainsString('FROM ghcr.io/tusk-framework/tusk-engine:v0.3.4 AS tusk-engine', $dockerfile);
+        self::assertStringContainsString('FROM ghcr.io/tusk-framework/tusk-engine:v0.3.5 AS tusk-engine', $dockerfile);
         self::assertStringContainsString('FROM ghcr.io/roadrunner-server/roadrunner:2025.1.15 AS roadrunner', $dockerfile);
         self::assertStringNotContainsString('ghcr.io/roadrunner-server/roadrunner:v2025.1.15', $dockerfile);
         self::assertStringContainsString('COPY --from=tusk-engine /usr/local/bin/tusk /usr/local/bin/tusk', $dockerfile);
