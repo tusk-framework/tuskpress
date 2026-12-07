@@ -164,6 +164,8 @@ final class P0SecurityHardeningTest extends TestCase
     {
         $this->assertSame('/wp-admin/', AdminAuthController::sanitizeRedirectTarget('https://evil.example/phish'));
         $this->assertSame('/wp-admin/', AdminAuthController::sanitizeRedirectTarget('//evil.example/phish'));
+        $this->assertSame('/wp-admin/', AdminAuthController::sanitizeRedirectTarget('javascript:alert(1)'));
+        $this->assertSame('/wp-admin', AdminAuthController::sanitizeRedirectTarget('wp-admin'));
         $this->assertSame('/wp-admin/edit', AdminAuthController::sanitizeRedirectTarget('/wp-admin/edit'));
 
         require_once dirname(__DIR__, 2).'/public/wp-content/themes/tusk-modern/functions.php';

@@ -43,6 +43,7 @@ class InstallController
             // Tables might not exist yet, which is expected
         }
 
+        $csrfField = CsrfMiddleware::field();
         $html = <<<HTML
         <!DOCTYPE html>
         <html lang="en-US">
@@ -108,7 +109,7 @@ class InstallController
                     <p>Database and Administrator Setup</p>
                 </div>
                 <form method="POST" action="/wp-admin/install.php">
-                    ' . CsrfMiddleware::field() . '
+                    {$csrfField}
                     <div class="form-group">
                         <label class="form-label">Site Title</label>
                         <input type="text" name="site_title" class="form-control" required placeholder="My Awesome Site">
@@ -195,7 +196,8 @@ class InstallController
 
         } catch (\Throwable $e) {
             $errorMsgEsc = htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $html = <<<HTML
+            $csrfField = CsrfMiddleware::field();
+        $html = <<<HTML
             <!DOCTYPE html>
             <html lang="en-US">
             <head><meta charset="UTF-8"><title>Installation Error</title><style>body{background:#0a0b10;color:#ef4444;font-family:sans-serif;padding:40px;}</style></head>

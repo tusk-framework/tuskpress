@@ -82,14 +82,17 @@ class AdminAuthController
     public static function sanitizeRedirectTarget(string $target): string
     {
         $trimmed = trim($target);
-        if ($trimmed === '' || str_contains($trimmed, "\r") || str_contains($trimmed, "\n")) {
+        if ($trimmed === '' || str_contains($trimmed, "\r") || str_contains($trimmed, "\n") || str_contains($trimmed, '\\')) {
             return '/wp-admin/';
         }
-        if (preg_match('/\A\/(?!\/)/', $trimmed) !== 1) {
-            return '/wp-admin/';
+        if (preg_match('/\A\/(?!\/)/', $trimmed) === 1) {
+            return $trimmed;
+        }
+        if (!str_contains($trimmed, ':') && !str_starts_with($trimmed, '//') && preg_match('/\A[a-zA-Z0-9._\/-]+\z/', $trimmed) === 1) {
+            return '/' . ltrim($trimmed, '/');
         }
 
-        return $trimmed;
+        return '/wp-admin/';
     }
 
     #[Route('/wp-admin/logout', methods: ['POST'])]
