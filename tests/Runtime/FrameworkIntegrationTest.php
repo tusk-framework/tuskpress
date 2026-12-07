@@ -76,10 +76,23 @@ final class FrameworkIntegrationTest extends TestCase
         $application = require dirname(__DIR__, 2).'/bootstrap/app.php';
         $login = 'registered-'.bin2hex(random_bytes(8));
         $user = new User(id: new UserId(1), login: $login, email: 'listener@example.test');
-        $log = sys_get_temp_dir().'/tuskpress_audit.log';
-        $offset = is_file($log) ? filesize($log) : 0;
-        $application->container()->get(EventDispatcherInterface::class)->dispatch(new UserRegisteredEvent($user));
-        self::assertStringContainsString("User Registered: {$login} (Email: listener@example.test)", file_get_contents($log, false, null, $offset));
+        $log = tempnam(sys_get_temp_dir(), 'tuskpress-audit-');
+        self::assertIsString($log);
+        $previousErrorLog = ini_set('error_log', $log);
+
+        try {
+            $application->container()->get(EventDispatcherInterface::class)->dispatch(new UserRegisteredEvent($user));
+            $output = file_get_contents($log);
+            self::assertIsString($output);
+            self::assertStringContainsString("User Registered: {$login} (Email: listener@example.test)", $output);
+        } finally {
+            if ($previousErrorLog !== false) {
+                ini_set('error_log', $previousErrorLog);
+            }
+            if (is_file($log)) {
+                unlink($log);
+            }
+        }
     }
 
     private function manager(): EntityManagerInterface

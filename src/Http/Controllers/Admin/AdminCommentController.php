@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TuskPress\Http\Controllers\Admin;
 
 
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Security\Attribute\Authenticated;
 
 use Tusk\Contracts\Attributes\Service;
@@ -21,7 +22,7 @@ class AdminCommentController {
     ) {}
 
     #[Route('/wp-admin/edit-comments', methods: ['GET'])]
-    public function index(Request $r): Response {
+    public function index(Request $r): ResponseInterface {
         if (!$this->guard->check()) return Response::redirect('/wp-login');
         return Response::redirect('/wp-admin/');
     }

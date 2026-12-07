@@ -62,6 +62,7 @@ final class DockerContractTest extends TestCase
         self::assertStringContainsString('composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader', $dockerfile);
         self::assertStringContainsString('composer check-platform-reqs --no-dev', $dockerfile);
         self::assertStringNotContainsString('--ignore-platform-reqs', $dockerfile);
+        self::assertStringContainsString('USER tusk', $dockerfile);
         self::assertStringContainsString('CMD ["tusk", "start"]', $dockerfile);
         self::assertStringNotContainsString('tusk", "start", "worker.php', $dockerfile);
     }

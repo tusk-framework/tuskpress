@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TuskPress\Http\Controllers\Frontend;
 
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Contracts\Attributes\Service;
 
 use Tusk\Web\Attribute\Route;
@@ -39,7 +40,7 @@ class FrontendController
     // =========================================================
 
     #[Route('/', methods: ['GET'])]
-    public function home(Request $request): Response
+    public function home(Request $request): ResponseInterface
     {
         $showOnFront  = $this->optionRepository->get('show_on_front', 'posts');
         $pageOnFront  = (int) $this->optionRepository->get('page_on_front', 0);
@@ -78,7 +79,7 @@ class FrontendController
     // =========================================================
 
     #[Route('/{slug}', methods: ['GET'])]
-    public function single(string $slug, Request $request): Response
+    public function single(string $slug, Request $request): ResponseInterface
     {
         $post = $this->postRepository->findBySlug($slug, PostType::Page);
 
@@ -111,7 +112,7 @@ class FrontendController
     // =========================================================
 
     #[Route('/category/{slug}', methods: ['GET'])]
-    public function category(string $slug, Request $request): Response
+    public function category(string $slug, Request $request): ResponseInterface
     {
         $perPage = (int) $this->optionRepository->get('posts_per_page', 10);
         $page    = max(1, (int) ($request->query['paged'] ?? 1));
@@ -138,7 +139,7 @@ class FrontendController
     // =========================================================
 
     #[Route('/tag/{slug}', methods: ['GET'])]
-    public function tag(string $slug, Request $request): Response
+    public function tag(string $slug, Request $request): ResponseInterface
     {
         $perPage = (int) $this->optionRepository->get('posts_per_page', 10);
         $page    = max(1, (int) ($request->query['paged'] ?? 1));
@@ -165,7 +166,7 @@ class FrontendController
     // =========================================================
 
     #[Route('/search', methods: ['GET'])]
-    public function search(Request $request): Response
+    public function search(Request $request): ResponseInterface
     {
         $searchTerm = trim($request->query['s'] ?? '');
         $perPage    = (int) $this->optionRepository->get('posts_per_page', 10);
@@ -201,7 +202,7 @@ class FrontendController
     // Private helpers
     // =========================================================
 
-    private function renderStaticFrontPage(Request $request, int $pageId): Response
+    private function renderStaticFrontPage(Request $request, int $pageId): ResponseInterface
     {
         $post = $this->postRepository->findById(new \TuskPress\Domain\Post\PostId($pageId));
 
@@ -222,7 +223,7 @@ class FrontendController
         return Response::html($content);
     }
 
-    private function notFound(Request $request): Response
+    private function notFound(Request $request): ResponseInterface
     {
         $this->hookBus->dispatch('frontend.dispatch');
         $template = $this->themeEngine->resolveFor404();

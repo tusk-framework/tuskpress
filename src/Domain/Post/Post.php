@@ -98,7 +98,9 @@ class Post
 
     // Transient props
     public \DateTimeImmutable $publishedAt;
+    /** @var array<string, mixed> */
     public array $meta = [];
+    /** @var array<int, int> */
     public array $termIds = [];
 
     #[ORM\PostLoad]

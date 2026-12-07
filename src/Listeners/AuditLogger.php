@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TuskPress\Listeners;
 
+use Psr\Log\LoggerInterface;
 use Tusk\Contracts\Attributes\Service;
 use Tusk\Events\Attributes\EventListener;
 use TuskPress\Domain\Post\Event\PostSavedEvent;
@@ -12,28 +13,46 @@ use TuskPress\Domain\User\Event\UserRegisteredEvent;
 #[Service]
 class AuditLogger
 {
+    private ?LoggerInterface $logger = null;
+
+    public function setLogger(LoggerInterface $logger): void
+    {
+        $this->logger = $logger;
+    }
+
     #[EventListener]
     public function onPostSaved(PostSavedEvent $event): void
     {
-        // Example: Log or create an Option for an audit trail
-        $msg = sprintf(
-            "[%s] Post Saved: ID %d, Title '%s'\n",
-            date('Y-m-d H:i:s'),
-            $event->post->idValue,
-            $event->post->title
-        );
-        file_put_contents(sys_get_temp_dir().'/tuskpress_audit.log', $msg, FILE_APPEND | LOCK_EX);
+        $this->writeAudit(sprintf(
+            "Post Saved: ID %d, Title '%s'",
+            $event->post->idValue ?? 0,
+            $this->sanitize($event->post->title)
+        ));
     }
 
     #[EventListener]
     public function onUserRegistered(UserRegisteredEvent $event): void
     {
-        $msg = sprintf(
-            "[%s] User Registered: %s (Email: %s)\n",
-            date('Y-m-d H:i:s'),
-            $event->user->login,
-            $event->user->email
-        );
-        file_put_contents(sys_get_temp_dir().'/tuskpress_audit.log', $msg, FILE_APPEND | LOCK_EX);
+        $this->writeAudit(sprintf(
+            'User Registered: %s (Email: %s)',
+            $this->sanitize($event->user->login),
+            $this->sanitize($event->user->email)
+        ));
+    }
+
+    private function writeAudit(string $message): void
+    {
+        if ($this->logger !== null) {
+            $this->logger->info($message);
+            return;
+        }
+
+        error_log('[tuskpress.audit] ' . $message);
+    }
+
+    private function sanitize(string $value): string
+    {
+        $cleaned = preg_replace('/[\r\n\x00-\x1F\x7F]+/', ' ', $value);
+        return trim($cleaned ?? '');
     }
 }

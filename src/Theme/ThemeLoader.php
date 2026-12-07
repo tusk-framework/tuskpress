@@ -13,6 +13,7 @@ use Tusk\Contracts\Attributes\Service;
 class ThemeLoader
 {
     public function __construct(
+        /** @phpstan-ignore property.onlyWritten */
         private readonly \TuskPress\Plugin\HookBus $hookBus,
         private readonly \TuskPress\Infrastructure\Persistence\MySqlOptionRepository $optionRepo
     ) {}
@@ -29,7 +30,8 @@ class ThemeLoader
             return;
         }
 
-        $themesRoot = realpath(WP_CONTENT_DIR . '/themes');
+        $contentDir = defined('WP_CONTENT_DIR') ? (string) constant('WP_CONTENT_DIR') : dirname(__DIR__, 2) . '/public/wp-content';
+        $themesRoot = realpath($contentDir . '/themes');
         if ($themesRoot === false) {
             return;
         }

@@ -20,6 +20,10 @@ class SessionMiddleware implements MiddlewareInterface
 {
     public function process(Request $request, RequestHandlerInterface $handler): Response
     {
+        if ($request->getUri()->getPath() === '/healthz') {
+            return $handler->handle($request);
+        }
+
         $this->closeAndReset();
         $sessionName = 'tuskpress_session';
         session_name($sessionName);
@@ -31,13 +35,21 @@ class SessionMiddleware implements MiddlewareInterface
             session_id($cookie);
         }
 
+        $isSecure = $request->getUri()->getScheme() === 'https'
+            || strtolower($request->getHeaderLine('X-Forwarded-Proto')) === 'https';
+
         try {
             if (!session_start(['use_cookies' => false, 'cache_limiter' => '', 'use_strict_mode' => true])) {
                 throw new \RuntimeException('Unable to start the session.');
             }
             $response = $handler->handle($request);
             if (session_status() === PHP_SESSION_ACTIVE) {
-                $cookieStr = sprintf('%s=%s; Path=/; HttpOnly; SameSite=Lax', $sessionName, session_id());
+                $cookieStr = sprintf(
+                    '%s=%s; Path=/; HttpOnly; SameSite=Lax%s',
+                    $sessionName,
+                    session_id(),
+                    $isSecure ? '; Secure' : ''
+                );
                 $response = $response->withAddedHeader('Set-Cookie', $cookieStr);
             }
             return $response;

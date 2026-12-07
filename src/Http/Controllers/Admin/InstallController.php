@@ -28,6 +28,7 @@ class InstallController
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly MySqlOptionRepository $optionRepo,
+        /** @phpstan-ignore property.onlyWritten */
         private readonly EventDispatcherInterface $eventDispatcher
     ) {}
 

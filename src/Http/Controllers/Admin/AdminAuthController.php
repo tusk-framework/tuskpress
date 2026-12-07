@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TuskPress\Http\Controllers\Admin;
 
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Contracts\Attributes\Service;
 
 use Tusk\Web\Attribute\Route;
@@ -32,7 +33,7 @@ class AdminAuthController
 
     #[Route('/wp-login', methods: ['GET'])]
     #[Route('/wp-admin/login', methods: ['GET'])]
-    public function loginForm(Request $request): Response
+    public function loginForm(Request $request): ResponseInterface
     {
         if ($this->guard->check()) {
             return Response::redirect('/wp-admin/');
@@ -45,11 +46,12 @@ class AdminAuthController
     }
 
     #[Route('/wp-login', methods: ['POST'])]
-    public function login(Request $request): Response
+    public function login(Request $request): ResponseInterface
     {
-        $login    = trim($request->request['log'] ?? '');
-        $password = $request->request['pwd'] ?? '';
-        $redirect = $request->request['redirect_to'] ?? '/wp-admin/';
+        $body     = is_array($request->request) ? $request->request : [];
+        $login    = trim((string) ($body['log'] ?? ''));
+        $password = (string) ($body['pwd'] ?? '');
+        $redirect = (string) ($body['redirect_to'] ?? '/wp-admin/');
 
         if (empty($login) || empty($password)) {
             return Response::redirect('/wp-login?error=empty_fields');
@@ -72,11 +74,13 @@ class AdminAuthController
 
         // Creates session
         session_regenerate_id(true);
-        $this->guard->login($user);
+        if ($this->guard instanceof SessionGuard) {
+            $this->guard->login($user);
+        }
 
         $this->hookBus->dispatch('wp_login', ['user_login' => $user->login, 'user' => $user]);
 
-        return Response::redirect(self::sanitizeRedirectTarget((string) $redirect));
+        return Response::redirect(self::sanitizeRedirectTarget($redirect));
     }
 
     public static function sanitizeRedirectTarget(string $target): string
@@ -96,14 +100,16 @@ class AdminAuthController
     }
 
     #[Route('/wp-admin/logout', methods: ['POST'])]
-    public function logout(Request $request): Response
+    public function logout(Request $request): ResponseInterface
     {
         $user = $this->guard->user();
         if ($user) {
             $this->hookBus->dispatch('wp_logout', ['user_id' => $user->getIdentifier()]);
         }
 
-        $this->guard->logout();
+        if ($this->guard instanceof SessionGuard) {
+            $this->guard->logout();
+        }
         session_destroy();
 
         return Response::redirect('/wp-login?loggedout=true');

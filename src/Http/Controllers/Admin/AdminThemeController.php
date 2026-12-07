@@ -87,7 +87,8 @@ class AdminThemeController {
             return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
-        $theme = (string) ($request->request['theme'] ?? '');
+        $body = is_array($request->request) ? $request->request : [];
+        $theme = (string) ($body['theme'] ?? '');
         if ($theme !== '') {
             if (preg_match('/\A[a-zA-Z0-9_-]+\z/', $theme) !== 1) {
                 return Response::html('<h1>400 Bad Request</h1><p>Invalid theme name.</p>', 400);

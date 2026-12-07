@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace TuskPress\Http\Controllers\Api;
 
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Contracts\Attributes\Service;
 use Tusk\Web\Attribute\Route;
 use Tusk\Web\Attribute\Controller;
@@ -12,6 +13,6 @@ use Tusk\Web\Http\Response;
 #[Controller]
 class ApiMediaController {
     #[Route('/wp-json/wp/v2/media', methods: ['GET'])]
-    public function index(Request $r): Response { return Response::json([]); }
+    public function index(Request $r): ResponseInterface { return Response::json([]); }
 }
 

@@ -29,6 +29,7 @@ class PluginManager
     private readonly string $pluginsDir;
 
     public function __construct(
+        /** @phpstan-ignore property.onlyWritten */
         private readonly HookBus $hookBus,
     ) {
         $this->pluginsDir = defined('WP_PLUGIN_DIR') ? WP_PLUGIN_DIR : __DIR__;
@@ -145,7 +146,7 @@ class PluginManager
             return $plugins;
         }
 
-        foreach (glob($this->pluginsDir . '/*/*.php') as $file) {
+        foreach (glob($this->pluginsDir . '/*/*.php') ?: [] as $file) {
             $relPath = str_replace($this->pluginsDir . DIRECTORY_SEPARATOR, '', $file);
             $relPath = str_replace('\\', '/', $relPath);
             $data    = $this->getPluginData($relPath);
@@ -156,7 +157,7 @@ class PluginManager
         }
 
         // Single file plugins (e.g., hello.php in plugins root)
-        foreach (glob($this->pluginsDir . '/*.php') as $file) {
+        foreach (glob($this->pluginsDir . '/*.php') ?: [] as $file) {
             $relPath = basename($file);
             $data    = $this->getPluginData($relPath);
 
