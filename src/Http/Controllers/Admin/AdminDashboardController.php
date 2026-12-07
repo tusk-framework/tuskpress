@@ -92,10 +92,11 @@ class AdminDashboardController
         }
 
         $phpVer = PHP_VERSION;
+        $usernameEsc = htmlspecialchars($username, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         $contentHtml = <<<HTML
         <div class="greeting">
-            <h2>Olá, {$username}! 👋</h2>
+            <h2>Olá, {$usernameEsc}! 👋</h2>
             <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Bem-vindo ao TuskPress — motor moderno, interface familiar.</p>
         </div>
 

@@ -19,13 +19,27 @@ use TuskPress\Domain\Post\PostStatus;
 use TuskPress\Domain\Post\PostType;
 use TuskPress\Infrastructure\Persistence\MySqlOptionRepository;
 use TuskPress\Infrastructure\Persistence\MySqlPostRepository;
+use TuskPress\Domain\User\User;
 use TuskPress\Domain\User\UserId;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 
 #[Service(scope: 'request')]
 #[Authenticated]
 #[Controller]
 class AdminMediaController
 {
+    private const MAX_UPLOAD_BYTES = 10_485_760; // 10 MiB
+
+    /** @var array<string, list<string>> */
+    private const ALLOWED_UPLOAD_TYPES = [
+        'jpg'  => ['image/jpeg'],
+        'jpeg' => ['image/jpeg'],
+        'png'  => ['image/png'],
+        'gif'  => ['image/gif'],
+        'webp' => ['image/webp'],
+        'pdf'  => ['application/pdf'],
+    ];
+
     public function __construct(
         private readonly \Tusk\Security\Contract\GuardInterface $guard,
         private readonly MySqlOptionRepository $optionRepo,
@@ -37,6 +51,10 @@ class AdminMediaController
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
+        }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('upload_files')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         // Fetch attachments from the repository
@@ -53,14 +71,15 @@ class AdminMediaController
             $url = $att->guid ?: '/wp-content/uploads/' . $att->slug;
             $isImage = str_starts_with($att->mimeType, 'image/');
             
+            $escapedTitle = htmlspecialchars($att->title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             if ($isImage) {
-                $preview = '<img src="' . htmlspecialchars($url) . '" style="width: 100%; height: 100%; object-fit: cover;" alt="">';
+                $preview = '<img src="' . htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" style="width: 100%; height: 100%; object-fit: cover;" alt="">';
             } else {
                 $ext = pathinfo($att->slug, PATHINFO_EXTENSION);
                 $preview = <<<HTML
                 <div style="display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--text-muted); width: 100%; height: 100%;">
                     <span style="font-size: 32px; margin-bottom: 8px;">📄</span>
-                    <span style="font-size: 14px; word-break: break-all; padding: 0 10px; text-align: center;">{$att->title}</span>
+                    <span style="font-size: 14px; word-break: break-all; padding: 0 10px; text-align: center;">{$escapedTitle}</span>
                 </div>
                 HTML;
             }
@@ -69,7 +88,7 @@ class AdminMediaController
             <div style="aspect-ratio: 1; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: relative;">
                 {$preview}
                 <div style="position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.7); padding: 6px 10px; font-size: 12px; color: #fff; backdrop-filter: blur(4px);">
-                    {$att->title}
+                    {$escapedTitle}
                 </div>
             </div>
             HTML;
@@ -79,6 +98,7 @@ class AdminMediaController
             $gridHtml = '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">No media found. Upload the first file!</div>';
         }
 
+        $csrfTokenJson = json_encode(CsrfMiddleware::token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         $contentHtml = <<<HTML
         <div class="card" style="border: 2px dashed var(--accent); background: rgba(108,99,255,0.05); cursor: pointer; text-align: center; padding: 60px 20px; transition: all 0.3s ease; position: relative;" id="dropzone">
             <input type="file" id="file-input" multiple style="display: none;">
@@ -140,6 +160,9 @@ class AdminMediaController
 
                 fetch('/wp-admin/upload/process', {
                     method: 'POST',
+                    headers: {
+                        'X-CSRF-Token': {$csrfTokenJson}
+                    },
                     body: formData
                 })
                 .then(r => r.json())
@@ -174,64 +197,86 @@ class AdminMediaController
         if (!$this->guard->check()) {
             return Response::json(['success' => false, 'error' => 'Unauthorized'], 401);
         }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('upload_files')) {
+            return Response::json(['success' => false, 'error' => 'Forbidden'], 403);
+        }
 
         $psrRequest = $request->getPsrRequest();
         $files = $psrRequest->getUploadedFiles();
 
         if (empty($files) || !isset($files['files'])) {
-            return Response::json(['success' => false, 'error' => 'No files received']);
+            return Response::json(['success' => false, 'error' => 'No files received'], 400);
         }
 
         $uploadedFiles = is_array($files['files']) ? $files['files'] : [$files['files']];
         
-        $uploadsDir = dirname(__DIR__, 4) . '/public/wp-content/uploads/' . date('Y/m');
+        $subDir = date('Y/m');
+        $uploadsDir = dirname(__DIR__, 4) . '/public/wp-content/uploads/' . $subDir;
         if (!is_dir($uploadsDir)) {
             mkdir($uploadsDir, 0755, true);
         }
 
-        $user = $this->guard->user();
-        $userId = new UserId($user ? $user->getIdentifier() : 1);
+        $userId = new UserId($user->getIdentifier());
 
         $savedCount = 0;
 
         foreach ($uploadedFiles as $file) {
             /** @var UploadedFileInterface $file */
-            if ($file->getError() === UPLOAD_ERR_OK) {
-                $filename = basename($file->getClientFilename());
-                $safeFilename = preg_replace('/[^a-zA-Z0-9.\-_]/', '', strtolower($filename));
-                $safeFilename = time() . '-' . $safeFilename;
-                
-                $targetPath = $uploadsDir . '/' . $safeFilename;
-                $file->moveTo($targetPath);
-
-                $mimeType = $file->getClientMediaType() ?: mime_content_type($targetPath);
-                
-                $relativeUrl = '/wp-content/uploads/' . date('Y/m') . '/' . $safeFilename;
-
-                $post = new Post(
-                    id:          new PostId(0),
-                    title:       $filename,
-                    content:     '',
-                    excerpt:     '',
-                    slug:        $safeFilename,
-                    authorId:    $userId,
-                    type:        PostType::Attachment,
-                    status:      PostStatus::Publish
-                );
-                
-                $post->mimeType = $mimeType ?: '';
-                $post->guid = $relativeUrl;
-                
-                $this->postRepository->save($post);
-                $savedCount++;
+            if ($file->getError() !== UPLOAD_ERR_OK) {
+                continue;
             }
+
+            $size = $file->getSize();
+            if ($size !== null && $size > self::MAX_UPLOAD_BYTES) {
+                return Response::json(['success' => false, 'error' => 'File exceeds maximum allowed size (10 MiB).'], 400);
+            }
+
+            $originalName = basename((string) $file->getClientFilename());
+            $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+            if ($ext === '' || !isset(self::ALLOWED_UPLOAD_TYPES[$ext])) {
+                return Response::json(['success' => false, 'error' => 'Unsupported or disallowed file extension.'], 400);
+            }
+
+            $stream = $file->getStream();
+            $stream->rewind();
+            $sample = $stream->read(8192);
+            $stream->rewind();
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = (string) $finfo->buffer($sample);
+            if (!in_array($detectedMime, self::ALLOWED_UPLOAD_TYPES[$ext], true)) {
+                return Response::json(['success' => false, 'error' => 'File content does not match allowed MIME type.'], 400);
+            }
+
+            $safeFilename = time() . '-' . bin2hex(random_bytes(8)) . '.' . $ext;
+            $targetPath = $uploadsDir . '/' . $safeFilename;
+            $file->moveTo($targetPath);
+
+            $relativeUrl = '/wp-content/uploads/' . $subDir . '/' . $safeFilename;
+
+            $post = new Post(
+                id:          new PostId(0),
+                title:       $originalName,
+                content:     '',
+                excerpt:     '',
+                slug:        $safeFilename,
+                authorId:    $userId,
+                type:        PostType::Attachment,
+                status:      PostStatus::Publish
+            );
+            
+            $post->mimeType = $detectedMime;
+            $post->guid = $relativeUrl;
+            
+            $this->postRepository->save($post);
+            $savedCount++;
         }
 
         if ($savedCount > 0) {
             return Response::json(['success' => true, 'message' => "{$savedCount} files uploaded!"]);
         }
 
-        return Response::json(['success' => false, 'error' => 'Error processing files.']);
+        return Response::json(['success' => false, 'error' => 'Error processing files.'], 400);
     }
 }
 

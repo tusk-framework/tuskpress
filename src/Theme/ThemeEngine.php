@@ -27,11 +27,23 @@ class ThemeEngine
         private readonly MySqlOptionRepository $optionRepository,
         private readonly HookBus              $hookBus,
     ) {
-        $this->themeName = $this->optionRepository->get('template', 'tusk-modern');
-        $this->themeDir  = WP_CONTENT_DIR . '/themes/' . $this->themeName;
+        $rawTheme = (string) $this->optionRepository->get('template', 'tusk-modern');
+        $this->themeName = $this->sanitizeThemeName($rawTheme);
+        $themesDir = WP_CONTENT_DIR . '/themes';
+        $themesRoot = realpath($themesDir);
+        $resolvedThemeDir = $themesRoot !== false
+            ? realpath($themesRoot . DIRECTORY_SEPARATOR . $this->themeName)
+            : false;
 
-        if (file_exists($this->themeDir . '/functions.php')) {
-            require_once $this->themeDir . '/functions.php';
+        if ($resolvedThemeDir !== false && is_dir($resolvedThemeDir) && str_starts_with($resolvedThemeDir, $themesRoot . DIRECTORY_SEPARATOR)) {
+            $this->themeDir = $resolvedThemeDir;
+        } else {
+            $this->themeDir = $themesDir . '/tusk-modern';
+        }
+
+        $functionsFile = $this->themeDir . '/functions.php';
+        if (is_file($functionsFile)) {
+            require_once $functionsFile;
         }
     }
 
@@ -44,16 +56,17 @@ class ThemeEngine
      */
     public function resolveForSingle(Post $post): string
     {
-        $type = $post->type->value;
-        $slug = $post->slug;
+        $type = preg_replace('/[^a-z0-9_-]/i', '', $post->type->value) ?? 'post';
+        $slug = $this->sanitizeSlug($post->slug);
 
-        $candidates = [
-            "single-{$type}-{$slug}.php",
-            "single-{$type}.php",
-            'single.php',
-            'singular.php',
-            'index.php',
-        ];
+        $candidates = [];
+        if ($slug !== '') {
+            $candidates[] = "single-{$type}-{$slug}.php";
+        }
+        $candidates[] = "single-{$type}.php";
+        $candidates[] = 'single.php';
+        $candidates[] = 'singular.php';
+        $candidates[] = 'index.php';
 
         return $this->findTemplate($candidates);
     }
@@ -63,15 +76,16 @@ class ThemeEngine
      */
     public function resolveForPage(Post $post): string
     {
-        $slug = $post->slug;
+        $slug = $this->sanitizeSlug($post->slug);
 
-        $candidates = [
-            "page-{$slug}.php",
-            "page-{$post->id->value}.php",
-            'page.php',
-            'singular.php',
-            'index.php',
-        ];
+        $candidates = [];
+        if ($slug !== '') {
+            $candidates[] = "page-{$slug}.php";
+        }
+        $candidates[] = "page-{$post->id->value}.php";
+        $candidates[] = 'page.php';
+        $candidates[] = 'singular.php';
+        $candidates[] = 'index.php';
 
         return $this->findTemplate($candidates);
     }
@@ -81,8 +95,9 @@ class ThemeEngine
      */
     public function resolveForCategory(string $slug = ''): string
     {
-        $candidates = $slug
-            ? ["category-{$slug}.php", 'category.php', 'archive.php', 'index.php']
+        $safeSlug = $this->sanitizeSlug($slug);
+        $candidates = $safeSlug !== ''
+            ? ["category-{$safeSlug}.php", 'category.php', 'archive.php', 'index.php']
             : ['category.php', 'archive.php', 'index.php'];
 
         return $this->findTemplate($candidates);
@@ -93,8 +108,9 @@ class ThemeEngine
      */
     public function resolveForTag(string $slug = ''): string
     {
-        $candidates = $slug
-            ? ["tag-{$slug}.php", 'tag.php', 'archive.php', 'index.php']
+        $safeSlug = $this->sanitizeSlug($slug);
+        $candidates = $safeSlug !== ''
+            ? ["tag-{$safeSlug}.php", 'tag.php', 'archive.php', 'index.php']
             : ['tag.php', 'archive.php', 'index.php'];
 
         return $this->findTemplate($candidates);
@@ -230,21 +246,39 @@ class ThemeEngine
 
     private function findTemplate(array $candidates): string
     {
-        foreach ($candidates as $candidate) {
-            $path = $this->themeDir . '/' . $candidate;
-            if (file_exists($path)) {
-                return $path;
-            }
-        }
+        $baseThemeDir = realpath($this->themeDir);
 
-        // Fallback: theme index.php
-        $indexPath = $this->themeDir . '/index.php';
-        if (file_exists($indexPath)) {
-            return $indexPath;
+        if ($baseThemeDir !== false) {
+            foreach ($candidates as $candidate) {
+                $candidateName = basename((string) $candidate);
+                if ($candidateName === '' || !str_ends_with($candidateName, '.php')) {
+                    continue;
+                }
+                $resolved = realpath($baseThemeDir . DIRECTORY_SEPARATOR . $candidateName);
+                if ($resolved !== false && is_file($resolved) && str_starts_with($resolved, $baseThemeDir . DIRECTORY_SEPARATOR)) {
+                    return $resolved;
+                }
+            }
+
+            // Fallback: theme index.php
+            $indexPath = realpath($baseThemeDir . DIRECTORY_SEPARATOR . 'index.php');
+            if ($indexPath !== false && is_file($indexPath) && str_starts_with($indexPath, $baseThemeDir . DIRECTORY_SEPARATOR)) {
+                return $indexPath;
+            }
         }
 
         // Final fallback: TuskPress internal template
         return dirname(__DIR__, 2) . '/templates/fallback/index.php';
+    }
+
+    private function sanitizeThemeName(string $theme): string
+    {
+        return preg_match('/\A[a-zA-Z0-9_-]+\z/', $theme) === 1 ? $theme : 'tusk-modern';
+    }
+
+    private function sanitizeSlug(string $slug): string
+    {
+        return preg_match('/\A[a-z0-9-]+\z/', $slug) === 1 ? $slug : '';
     }
 
     private function renderFallback(array $data = []): string

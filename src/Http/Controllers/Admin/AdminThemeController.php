@@ -10,8 +10,11 @@ use Tusk\Security\Attribute\Authenticated;
 use Tusk\Contracts\Attributes\Service;
 use Tusk\Web\Attribute\Route;
 use Tusk\Web\Attribute\Controller;
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Web\Http\Request;
 use Tusk\Web\Http\Response;
+use TuskPress\Domain\User\User;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 #[Service(scope: 'request')]
 #[Authenticated]
 #[Controller]
@@ -22,9 +25,13 @@ class AdminThemeController {
     ) {}
 
     #[Route('/wp-admin/themes', methods: ['GET'])]
-    public function index(Request $request): Response {
+    public function index(Request $request): ResponseInterface {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
+        }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('switch_themes')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         $activeTheme = $this->optionRepo->get('template', 'tusk-modern');
@@ -71,13 +78,29 @@ class AdminThemeController {
     }
 
     #[Route('/wp-admin/themes/activate', methods: ['POST'])]
-    public function activate(Request $request): Response {
+    public function activate(Request $request): ResponseInterface {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('switch_themes')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
-        $theme = $request->request['theme'] ?? '';
-        if ($theme) {
+        $theme = (string) ($request->request['theme'] ?? '');
+        if ($theme !== '') {
+            if (preg_match('/\A[a-zA-Z0-9_-]+\z/', $theme) !== 1) {
+                return Response::html('<h1>400 Bad Request</h1><p>Invalid theme name.</p>', 400);
+            }
+            $themesBase = defined('WP_CONTENT_DIR')
+                ? (string) constant('WP_CONTENT_DIR') . '/themes'
+                : dirname(__DIR__, 4) . '/public/wp-content/themes';
+            $themesRoot = realpath($themesBase);
+            $themeDir = $themesRoot !== false ? realpath($themesRoot . DIRECTORY_SEPARATOR . $theme) : false;
+            if ($themesRoot === false || $themeDir === false || !is_dir($themeDir) || !str_starts_with($themeDir, $themesRoot . DIRECTORY_SEPARATOR)) {
+                return Response::html('<h1>400 Bad Request</h1><p>Theme not found.</p>', 400);
+            }
+
             $this->optionRepo->set('template', $theme);
         }
 
@@ -85,12 +108,16 @@ class AdminThemeController {
     }
 
     #[Route('/wp-admin/customize', methods: ['GET'])]
-    public function customize(Request $request): Response {
+    public function customize(Request $request): ResponseInterface {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('switch_themes')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
-        $activeTheme = $this->optionRepo->get('template', 'tusk-modern');
+        $activeTheme = htmlspecialchars((string) $this->optionRepo->get('template', 'tusk-modern'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         
         $contentHtml = <<<HTML
         <div class="card">
@@ -119,15 +146,18 @@ class AdminThemeController {
     }
 
     private function renderActiveThemeCard(string $themeName, string $screenshot, string $folder): string {
+        $themeNameEsc = htmlspecialchars($themeName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $screenshotEsc = htmlspecialchars($screenshot, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $folderEsc = htmlspecialchars($folder, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         return <<<HTML
         <div class="card" style="border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);">
             <div style="aspect-ratio: 16/9; background: #222; position: relative;">
-                <img src="{$screenshot}" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.8;" alt="">
+                <img src="{$screenshotEsc}" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.8;" alt="">
                 <div style="position: absolute; top: 12px; right: 12px; background: var(--accent); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;">Active</div>
             </div>
             <div class="card-body">
-                <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">{$themeName}</h3>
-                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">The current default theme. ({$folder})</p>
+                <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">{$themeNameEsc}</h3>
+                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">The current default theme. ({$folderEsc})</p>
                 <div style="display: flex; gap: 8px;">
                     <a href="/wp-admin/customize" class="btn btn-primary" style="flex: 1; justify-content: center; text-decoration: none;">Customize</a>
                     <a href="/" target="_blank" class="btn btn-ghost" style="flex: 1; justify-content: center; text-decoration: none;">View Site</a>
@@ -138,17 +168,22 @@ class AdminThemeController {
     }
 
     private function renderThemeCard(string $themeName, string $screenshot, string $folder): string {
+        $themeNameEsc = htmlspecialchars($themeName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $screenshotEsc = htmlspecialchars($screenshot, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $folderEsc = htmlspecialchars($folder, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $csrfField = CsrfMiddleware::field();
         return <<<HTML
         <div class="card">
             <div style="aspect-ratio: 16/9; background: #111; position: relative;">
-                <img src="{$screenshot}" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6;" alt="">
+                <img src="{$screenshotEsc}" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6;" alt="">
             </div>
             <div class="card-body">
-                <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">{$themeName}</h3>
-                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">Theme installed in the {$folder} directory.</p>
+                <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">{$themeNameEsc}</h3>
+                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">Theme installed in the {$folderEsc} directory.</p>
                 <div style="display: flex; gap: 8px;">
                     <form method="POST" action="/wp-admin/themes/activate" style="flex: 1; display: flex;">
-                        <input type="hidden" name="theme" value="{$folder}">
+                        {$csrfField}
+                        <input type="hidden" name="theme" value="{$folderEsc}">
                         <button type="submit" class="btn btn-ghost" style="flex: 1; justify-content: center;">Activate</button>
                     </form>
                 </div>

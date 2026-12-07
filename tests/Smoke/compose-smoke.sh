@@ -65,18 +65,25 @@ wait_for_http() {
     return 1
 }
 
+extract_csrf_token() {
+    php -r 'if (preg_match("/name=\"_csrf_token\" value=\"([^\"]+)\"/", stream_get_contents(STDIN), $m)) { echo $m[1]; }'
+}
+
 wait_for_http http://127.0.0.1:8080/healthz
 [[ "$(curl --silent --show-error --fail http://127.0.0.1:8080/healthz)" == "ok" ]]
 
-installer="$(curl --silent --show-error --fail http://127.0.0.1:8080/wp-admin/install.php)"
+installer="$(curl --silent --show-error --fail --cookie-jar "$cookie_file" http://127.0.0.1:8080/wp-admin/install.php)"
 [[ "$installer" == *"TuskPress Installation"* ]]
+install_csrf="$(extract_csrf_token <<< "$installer")"
+[[ -n "$install_csrf" ]]
 
 "${compose[@]}" exec -T web php < "$repo_root/tests/Smoke/mysql-install-lock.php"
 
 admin_user="smoke-${run_id}"
 admin_password="Smoke-${run_id}-Pass!"
 admin_email="${admin_user}@example.test"
-install_status="$(curl --silent --show-error --output /dev/null --cookie-jar "$cookie_file" \
+install_status="$(curl --silent --show-error --output /dev/null --cookie "$cookie_file" --cookie-jar "$cookie_file" \
+    --data-urlencode "_csrf_token=${install_csrf}" \
     --data-urlencode 'site_title=TuskPress Smoke' \
     --data-urlencode "admin_user=${admin_user}" \
     --data-urlencode "admin_pass=${admin_password}" \
@@ -85,7 +92,8 @@ install_status="$(curl --silent --show-error --output /dev/null --cookie-jar "$c
     --write-out '%{http_code}')"
 [[ "$install_status" == "302" ]]
 
-repeat_install_status="$(curl --silent --show-error --output /dev/null \
+repeat_install_status="$(curl --silent --show-error --output /dev/null --cookie "$cookie_file" \
+    --data-urlencode "_csrf_token=${install_csrf}" \
     --data-urlencode 'site_title=Must Not Replace Site' \
     --data-urlencode 'admin_user=must-not-exist' \
     --data-urlencode 'admin_pass=must-not-work' \
@@ -93,7 +101,12 @@ repeat_install_status="$(curl --silent --show-error --output /dev/null \
     http://127.0.0.1:8080/wp-admin/install.php --write-out '%{http_code}')"
 [[ "$repeat_install_status" == "409" ]]
 
+login_page="$(curl --silent --show-error --fail --cookie "$cookie_file" --cookie-jar "$cookie_file" http://127.0.0.1:8080/wp-login)"
+login_csrf="$(extract_csrf_token <<< "$login_page")"
+[[ -n "$login_csrf" ]]
+
 login_result="$(curl --silent --show-error --output /dev/null --cookie "$cookie_file" --cookie-jar "$cookie_file" \
+    --data-urlencode "_csrf_token=${login_csrf}" \
     --data-urlencode "log=${admin_user}" \
     --data-urlencode "pwd=${admin_password}" \
     --data-urlencode 'redirect_to=wp-admin' \
