@@ -32,9 +32,7 @@ class MySqlOptionRepository
             return $default;
         }
 
-        $value = $option->getValue();
-        $unserialized = @unserialize($value);
-        $value = ($unserialized !== false || $value === 'b:0;') ? $unserialized : $value;
+        $value = $this->decodeValue($option->getValue());
 
         $this->cache[$name] = $value;
         return $value;
@@ -42,7 +40,13 @@ class MySqlOptionRepository
 
     public function set(string $name, mixed $value, bool $autoload = true): void
     {
-        $serialized = is_array($value) || is_object($value) ? serialize($value) : (string) $value;
+        if (is_object($value)) {
+            throw new \InvalidArgumentException('Option values cannot be arbitrary PHP objects.');
+        }
+
+        $serialized = is_array($value)
+            ? json_encode($value, JSON_THROW_ON_ERROR)
+            : (string) $value;
         $autoloadStr = $autoload ? 'yes' : 'no';
 
         $option = $this->em->getRepository(Option::class)->findOneBy(['name' => $name]);
@@ -88,11 +92,49 @@ class MySqlOptionRepository
         $options = $this->em->getRepository(Option::class)->findBy(['autoload' => 'yes']);
 
         foreach ($options as $option) {
-            $value = $option->getValue();
-            $unserialized = @unserialize($value);
-            $this->cache[$option->getName()] = ($unserialized !== false || $value === 'b:0;')
-                ? $unserialized
-                : $value;
+            $this->cache[$option->getName()] = $this->decodeValue($option->getValue());
         }
+    }
+
+    private function decodeValue(string $raw): mixed
+    {
+        $trimmed = ltrim($raw);
+        if (str_starts_with($trimmed, '{') || str_starts_with($trimmed, '[')) {
+            try {
+                return json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                // Fall through to legacy check / plain string
+            }
+        }
+
+        if ($raw === 'b:0;') {
+            return false;
+        }
+
+        if (preg_match('/\A(?:b:1;|i:-?\d+;|d:[^;]+;|s:\d+:".*";|a:\d+:\{.*\}|N;)\z/s', $raw) === 1) {
+            $unserialized = @unserialize($raw, ['allowed_classes' => false]);
+            if ($unserialized !== false && !$this->containsIncompleteClass($unserialized)) {
+                return $unserialized;
+            }
+        }
+
+        return $raw;
+    }
+
+    private function containsIncompleteClass(mixed $value): bool
+    {
+        if ($value instanceof \__PHP_Incomplete_Class) {
+            return true;
+        }
+
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if ($this->containsIncompleteClass($item)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

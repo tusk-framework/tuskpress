@@ -20,6 +20,8 @@ use TuskPress\Domain\Post\PostId;
 use TuskPress\Domain\Post\PostQuery;
 use TuskPress\Domain\Post\PostStatus;
 use TuskPress\Domain\Post\PostType;
+use TuskPress\Domain\User\User;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 use TuskPress\Infrastructure\Persistence\MySqlPostRepository;
 
 /**
@@ -46,6 +48,10 @@ class AdminPostController
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login?redirect_to=/wp-admin/edit');
+        }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('edit_posts')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         $type    = PostType::tryFrom($request->query['post_type'] ?? 'post') ?? PostType::Post;
@@ -87,12 +93,15 @@ class AdminPostController
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('edit_posts')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
         $type = PostType::tryFrom($request->query['post_type'] ?? 'post') ?? PostType::Post;
         
         $siteName = $this->optionRepo->get('blogname', 'TuskPress');
-        $user = $this->guard->user();
-        $username = $user && method_exists($user, 'getDisplayName') ? $user->getDisplayName() : 'Administrator';
+        $username = $user->getDisplayName();
         
         return Response::html($this->renderEditor(null, $type, $siteName, $username));
     }
@@ -107,9 +116,9 @@ class AdminPostController
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
-
-        if (($request->query['action'] ?? '') === 'trash') {
-            return $this->trash($request);
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('edit_posts')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         $postId = (int) ($request->query['post'] ?? 0);
@@ -117,6 +126,9 @@ class AdminPostController
 
         if (!$post) {
             return Response::redirect('/wp-admin/edit');
+        }
+        if ($post->authorId->value !== $user->id?->value && !$user->can('edit_others_posts')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         $siteName = $this->optionRepo->get('blogname', 'TuskPress');
@@ -136,6 +148,10 @@ class AdminPostController
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('edit_posts')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
         $body = $request->getParsedBody();
 
@@ -150,12 +166,14 @@ class AdminPostController
         $slug = $rawSlug ? preg_replace('/[^a-z0-9]+/', '-', strtolower($rawSlug)) : preg_replace('/[^a-z0-9]+/', '-', strtolower($title));
         $slug = trim($slug, '-');
 
-        $user = $this->guard->user();
-        $userId = new \TuskPress\Domain\User\UserId($user ? $user->getIdentifier() : 1);
+        $userId = new \TuskPress\Domain\User\UserId($user->getIdentifier());
 
         if ($postId > 0) {
             $existing = $this->postRepository->findById(new PostId($postId));
             if ($existing) {
+                if ($existing->authorId->value !== $userId->value && !$user->can('edit_others_posts')) {
+                    return Response::html('<h1>403 Forbidden</h1>', 403);
+                }
                 $existing->title = $title;
                 $existing->content = $content;
                 $existing->excerpt = $excerpt;
@@ -190,16 +208,27 @@ class AdminPostController
     // Trash
     // =========================================================
 
-    #[Route('/wp-admin/post?action=trash', methods: ['GET'])]
+    #[Route('/wp-admin/post/trash', methods: ['POST'])]
     public function trash(Request $request): ResponseInterface
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('edit_posts')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
-        $postId = (int) ($request->query['post'] ?? 0);
+        $body = $request->getParsedBody();
+        $postId = (int) (is_array($body) ? ($body['post'] ?? 0) : 0);
         if ($postId > 0) {
-            $this->postRepository->trash(new PostId($postId));
+            $existing = $this->postRepository->findById(new PostId($postId));
+            if ($existing !== null) {
+                if ($existing->authorId->value !== $user->id?->value && !$user->can('delete_others_posts')) {
+                    return Response::html('<h1>403 Forbidden</h1>', 403);
+                }
+                $this->postRepository->trash(new PostId($postId));
+            }
         }
 
         return Response::redirect('/wp-admin/edit');
@@ -222,10 +251,11 @@ class AdminPostController
         $typeLabel  = $type === PostType::Page ? 'Pages' : 'Posts';
         $newUrl     = $type === PostType::Page ? '/wp-admin/post-new?post_type=page' : '/wp-admin/post-new';
 
+        $csrfField = CsrfMiddleware::field();
         $rowsHtml = '';
         foreach ($posts as $post) {
             $editUrl = '/wp-admin/post?post=' . $post->id->value . '&action=edit';
-            $viewUrl = '/' . $post->slug;
+            $viewUrl = '/' . htmlspecialchars($post->slug, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $title   = htmlspecialchars($post->title ?: '(untitled)', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $date    = $post->createdAt->format('d/m/Y');
             $modified = $post->updatedAt->format('d/m/Y H:i');
@@ -247,7 +277,11 @@ class AdminPostController
                     <div style="font-size: 12px; display: flex; gap: 8px;">
                         <a href="{$editUrl}" style="color: var(--text-muted);">Edit</a>
                         <span style="color: var(--border);">|</span>
-                        <a href="/wp-admin/post?post={$post->id->value}&action=trash" style="color: var(--danger);" data-confirm="Move to trash?">Trash</a>
+                        <form method="POST" action="/wp-admin/post/trash" style="display:inline;" data-confirm="Move to trash?">
+                            {$csrfField}
+                            <input type="hidden" name="post" value="{$post->id->value}">
+                            <button type="submit" style="background:none;border:none;padding:0;cursor:pointer;color: var(--danger);font-size:12px;">Trash</button>
+                        </form>
                         <span style="color: var(--border);">|</span>
                         <a href="{$viewUrl}" target="_blank" style="color: var(--accent2);">View</a>
                     </div>
@@ -268,9 +302,13 @@ class AdminPostController
         $draftActive   = $status === PostStatus::Draft ? 'color: #fff; background: rgba(255,255,255,0.1);' : 'color: var(--text-muted);';
         $trashActive   = $status === PostStatus::Trash ? 'color: #fff; background: rgba(255,255,255,0.1);' : 'color: var(--text-muted);';
 
+        $searchEsc = htmlspecialchars($search, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $prevPage = max(1, $page - 1);
+        $nextPage = min(max(1, (int)$maxPages), $page + 1);
+
         $contentHtml = <<<HTML
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-            <div style="display: flex; gap: 8px;">
+            <div style="display: flex; gap: 16px;">
                 <a href="?post_type={$type->value}" style="text-decoration: none; font-size: 13px; padding: 6px 12px; border-radius: 8px; {$allActive}">All ({$counts['all']})</a>
                 <a href="?post_type={$type->value}&post_status=publish" style="text-decoration: none; font-size: 13px; padding: 6px 12px; border-radius: 8px; {$pubActive}">Published ({$counts['publish']})</a>
                 <a href="?post_type={$type->value}&post_status=draft" style="text-decoration: none; font-size: 13px; padding: 6px 12px; border-radius: 8px; {$draftActive}">Drafts ({$counts['draft']})</a>
@@ -279,7 +317,7 @@ class AdminPostController
             
             <form method="GET" style="display: flex; gap: 8px;">
                 <input type="hidden" name="post_type" value="{$type->value}">
-                <input type="text" name="s" value="{$search}" placeholder="Search {$typeLabel}..." class="form-control" style="width: 250px; padding: 8px 12px;">
+                <input type="text" name="s" value="{$searchEsc}" placeholder="Search {$typeLabel}..." class="form-control" style="width: 250px; padding: 8px 12px;">
                 <button type="submit" class="btn btn-ghost">Search</button>
             </form>
         </div>
@@ -306,8 +344,8 @@ class AdminPostController
                 <div>Page {$page} of {$maxPages}</div>
                 <div style="display: flex; gap: 8px;">
                     <a href="?post_type={$type->value}&paged=1" class="btn btn-ghost" style="padding: 6px 10px;">«</a>
-                    <a href="?post_type={$type->value}&paged=" . max(1, $page - 1) . "" class="btn btn-ghost" style="padding: 6px 10px;">‹</a>
-                    <a href="?post_type={$type->value}&paged=" . min((int)$maxPages, $page + 1) . "" class="btn btn-ghost" style="padding: 6px 10px;">›</a>
+                    <a href="?post_type={$type->value}&paged={$prevPage}" class="btn btn-ghost" style="padding: 6px 10px;">‹</a>
+                    <a href="?post_type={$type->value}&paged={$nextPage}" class="btn btn-ghost" style="padding: 6px 10px;">›</a>
                     <a href="?post_type={$type->value}&paged={$maxPages}" class="btn btn-ghost" style="padding: 6px 10px;">»</a>
                 </div>
             </div>
@@ -333,15 +371,20 @@ class AdminPostController
         // The content must be JSON for Editor.js, or an empty string.
         // If it's not valid JSON (legacy), let's encapsulate it in a paragraph block.
         $contentRaw = $post?->content ?? '';
-        $editorData = $contentRaw;
-        if (empty($contentRaw)) {
-            $editorData = '{"time":'.time().',"blocks":,"version":"2.28.0"}';
-        } elseif (!json_decode($contentRaw)) {
-            $safeHtml = json_encode($contentRaw);
-            $editorData = '{"time":'.time().',"blocks":[{"type":"paragraph","data":{"text":'.$safeHtml.'}}],"version":"2.28.0"}';
+        $decoded = $contentRaw !== '' ? json_decode($contentRaw, true) : null;
+        if (is_array($decoded)) {
+            $editorPayload = $decoded;
+        } elseif ($contentRaw === '') {
+            $editorPayload = ['time' => time(), 'blocks' => [], 'version' => '2.28.0'];
+        } else {
+            $editorPayload = [
+                'time' => time(),
+                'blocks' => [['type' => 'paragraph', 'data' => ['text' => $contentRaw]]],
+                'version' => '2.28.0',
+            ];
         }
-        
-        $nonce = 'nonce_bypass';
+        $editorData = json_encode($editorPayload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+        $csrfField = CsrfMiddleware::field();
         $siteUrl = $this->getSiteUrl();
         $slugEdited = $this->slugEdited($slug);
 
@@ -375,7 +418,7 @@ class AdminPostController
         </style>
 
         <form method="POST" action="/wp-admin/post" id="post-form">
-            <input type="hidden" name="_wpnonce" value="{$nonce}">
+            {$csrfField}
             <input type="hidden" name="post_ID" value="{$postId}">
             <input type="hidden" name="post_type" value="{$postType}">
             <input type="hidden" name="content" id="post_content" value="">

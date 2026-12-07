@@ -10,6 +10,7 @@ use Tusk\Web\Attribute\Route;
 use Tusk\Web\Attribute\Controller;
 use Tusk\Web\Http\Request;
 use Tusk\Web\Http\Response;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 use TuskPress\Infrastructure\Persistence\MySqlUserRepository;
 
 use TuskPress\Security\SessionGuard;
@@ -38,7 +39,7 @@ class AdminAuthController
         }
 
         $error    = $request->query['error'] ?? null;
-        $redirect = $request->query['redirect_to'] ?? '/wp-admin/';
+        $redirect = self::sanitizeRedirectTarget((string) ($request->query['redirect_to'] ?? '/wp-admin/'));
 
         return Response::html($this->renderLoginPage($error, $redirect));
     }
@@ -75,11 +76,23 @@ class AdminAuthController
 
         $this->hookBus->dispatch('wp_login', ['user_login' => $user->login, 'user' => $user]);
 
-        return Response::redirect(filter_var($redirect, FILTER_SANITIZE_URL) ?: '/wp-admin/');
+        return Response::redirect(self::sanitizeRedirectTarget((string) $redirect));
     }
 
-    #[Route('/wp-login?action=logout', methods: ['GET'])]
-    #[Route('/wp-admin/logout', methods: ['GET'])]
+    public static function sanitizeRedirectTarget(string $target): string
+    {
+        $trimmed = trim($target);
+        if ($trimmed === '' || str_contains($trimmed, "\r") || str_contains($trimmed, "\n")) {
+            return '/wp-admin/';
+        }
+        if (preg_match('/\A\/(?!\/)/', $trimmed) !== 1) {
+            return '/wp-admin/';
+        }
+
+        return $trimmed;
+    }
+
+    #[Route('/wp-admin/logout', methods: ['POST'])]
     public function logout(Request $request): Response
     {
         $user = $this->guard->user();
@@ -96,6 +109,8 @@ class AdminAuthController
     private function renderLoginPage(string|null $error, string $redirect): string
     {
         $siteName  = $this->optionRepo->get('blogname', 'TuskPress');
+        $escapedRedirect = htmlspecialchars(self::sanitizeRedirectTarget($redirect), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $csrfField = CsrfMiddleware::field();
         $errorMsg  = match ($error) {
             'empty_fields'      => 'Please fill in username and password.',
             'incorrect_password' => 'Incorrect username or password.',
@@ -227,7 +242,8 @@ class AdminAuthController
                 </div>
                 {$this->errorHtml($errorMsg)}
                 <form method="POST" action="/wp-login" autocomplete="on">
-                    <input type="hidden" name="redirect_to" value="{$redirect}">
+                    {$csrfField}
+                    <input type="hidden" name="redirect_to" value="{$escapedRedirect}">
                     <div class="field">
                         <label for="user_login">Username or Email</label>
                         <input type="text" id="user_login" name="log" placeholder="admin" autofocus autocomplete="username">

@@ -16,6 +16,7 @@ use Psr\Http\Message\ResponseInterface;
 use TuskPress\Domain\User\User;
 use TuskPress\Domain\User\UserRole;
 use TuskPress\Domain\User\UserId;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 use TuskPress\Infrastructure\Persistence\MySqlOptionRepository;
 use TuskPress\Infrastructure\Database\InstallationLock;
 use Tusk\Contracts\Events\EventDispatcherInterface;
@@ -107,6 +108,7 @@ class InstallController
                     <p>Database and Administrator Setup</p>
                 </div>
                 <form method="POST" action="/wp-admin/install.php">
+                    ' . CsrfMiddleware::field() . '
                     <div class="form-group">
                         <label class="form-label">Site Title</label>
                         <input type="text" name="site_title" class="form-control" required placeholder="My Awesome Site">
@@ -192,6 +194,7 @@ class InstallController
             });
 
         } catch (\Throwable $e) {
+            $errorMsgEsc = htmlspecialchars($e->getMessage(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $html = <<<HTML
             <!DOCTYPE html>
             <html lang="en-US">
@@ -199,7 +202,7 @@ class InstallController
             <body>
                 <h1>Failed to Install TuskPress</h1>
                 <p>An error occurred while generating the database tables:</p>
-                <pre style="background:rgba(255,255,255,0.05);padding:20px;border-radius:10px;color:#fca5a5;">{$e->getMessage()}</pre>
+                <pre style="background:rgba(255,255,255,0.05);padding:20px;border-radius:10px;color:#fca5a5;">{$errorMsgEsc}</pre>
                 <a href="/wp-admin/install.php" style="color:#6c63ff;">Try Again</a>
             </body>
             </html>

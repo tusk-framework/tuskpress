@@ -11,6 +11,8 @@ use Tusk\Web\Attribute\Route;
 use Tusk\Web\Attribute\Controller;
 use Tusk\Web\Http\Request;
 use Tusk\Web\Http\Response;
+use TuskPress\Domain\User\User;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 use TuskPress\Plugin\PluginManager;
 use TuskPress\Infrastructure\Persistence\MySqlOptionRepository;
 
@@ -30,25 +32,33 @@ class AdminPluginController {
             return Response::redirect('/wp-login');
         }
 
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('activate_plugins')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
+
         $installed = $this->pluginManager->getInstalledPlugins();
         $activePlugins = $this->optionRepo->get('active_plugins', []);
 
         $rowsHtml = '';
+        $csrfField = CsrfMiddleware::field();
 
         foreach ($installed as $path => $data) {
             $isActive = in_array($path, $activePlugins, true);
-            $name = htmlspecialchars($data['Name'] ?: $path);
-            $desc = htmlspecialchars($data['Description'] ?? '');
-            $version = htmlspecialchars($data['Version'] ?? '1.0.0');
-            $author = htmlspecialchars($data['Author'] ?? 'Unknown');
+            $name = htmlspecialchars($data['Name'] ?: $path, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $desc = htmlspecialchars($data['Description'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $version = htmlspecialchars($data['Version'] ?? '1.0.0', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $author = htmlspecialchars($data['Author'] ?? 'Unknown', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $escapedPath = htmlspecialchars($path, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             
             if ($isActive) {
                 // Ativo
                 $borderClass = 'border-left: 4px solid var(--accent); background: rgba(108,99,255,0.03);';
                 $actions = <<<HTML
                 <form method="POST" action="/wp-admin/plugins" style="display:inline;" data-confirm="Are you sure you want to deactivate this plugin?">
+                    {$csrfField}
                     <input type="hidden" name="action" value="deactivate">
-                    <input type="hidden" name="plugin" value="{$path}">
+                    <input type="hidden" name="plugin" value="{$escapedPath}">
                     <button type="submit" class="btn btn-ghost" style="color: var(--danger); padding: 0;">Deactivate</button>
                 </form>
                 HTML;
@@ -57,8 +67,9 @@ class AdminPluginController {
                 $borderClass = 'border-left: 4px solid transparent;';
                 $actions = <<<HTML
                 <form method="POST" action="/wp-admin/plugins" style="display:inline;">
+                    {$csrfField}
                     <input type="hidden" name="action" value="activate">
-                    <input type="hidden" name="plugin" value="{$path}">
+                    <input type="hidden" name="plugin" value="{$escapedPath}">
                     <button type="submit" class="btn btn-ghost" style="color: var(--success); padding: 0;">Activate</button>
                 </form>
                 HTML;
@@ -122,12 +133,25 @@ class AdminPluginController {
             return Response::redirect('/wp-login');
         }
 
-        $body = $request->getParsedBody();
-        $action = $body['action'] ?? '';
-        $plugin = $body['plugin'] ?? '';
+        $user = $this->guard->user();
+        if (!$user instanceof User || !$user->can('activate_plugins')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
-        if ($plugin) {
+        $body = $request->getParsedBody();
+        $action = is_array($body) ? (string) ($body['action'] ?? '') : '';
+        $plugin = is_array($body) ? (string) ($body['plugin'] ?? '') : '';
+
+        if ($plugin !== '') {
+            $installed = $this->pluginManager->getInstalledPlugins();
+            if (!array_key_exists($plugin, $installed)) {
+                return Response::html('<h1>400 Bad Request</h1><p>Invalid plugin.</p>', 400);
+            }
+
             $activePlugins = $this->optionRepo->get('active_plugins', []);
+            if (!is_array($activePlugins)) {
+                $activePlugins = [];
+            }
 
             if ($action === 'activate') {
                 if (!in_array($plugin, $activePlugins, true)) {

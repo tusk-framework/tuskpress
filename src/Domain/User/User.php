@@ -208,7 +208,7 @@ class User implements UserInterface
     }
 
     public static function create(
-        UserId   $id,
+        ?UserId  $id,
         string   $login,
         string   $email,
         string   $displayName,

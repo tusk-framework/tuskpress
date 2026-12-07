@@ -50,10 +50,9 @@ class PluginManager
      */
     public function loadPlugin(string $pluginFile): void
     {
-        $fullPath = $this->pluginsDir . DIRECTORY_SEPARATOR . ltrim($pluginFile, '/\\');
-
-        if (!file_exists($fullPath)) {
-            error_log("[TuskPress] Plugin not found: {$fullPath}");
+        $fullPath = $this->resolveSafePluginPath($pluginFile);
+        if ($fullPath === null) {
+            error_log("[TuskPress] Rejected invalid plugin path: {$pluginFile}");
             return;
         }
 
@@ -75,9 +74,8 @@ class PluginManager
      */
     public function getPluginData(string $pluginFile): array
     {
-        $fullPath = $this->pluginsDir . DIRECTORY_SEPARATOR . $pluginFile;
-
-        if (!file_exists($fullPath)) {
+        $fullPath = $this->resolveSafePluginPath($pluginFile);
+        if ($fullPath === null) {
             return [];
         }
 
@@ -105,6 +103,34 @@ class PluginManager
         }
 
         return $data;
+    }
+
+    private function resolveSafePluginPath(string $pluginFile): ?string
+    {
+        if ($pluginFile === '' || str_contains($pluginFile, "\0") || str_contains($pluginFile, '..')) {
+            return null;
+        }
+
+        $relative = ltrim(str_replace('\\', '/', $pluginFile), '/');
+        if ($relative === '' || !str_ends_with($relative, '.php')) {
+            return null;
+        }
+
+        $baseDir = realpath($this->pluginsDir);
+        if ($baseDir === false) {
+            return null;
+        }
+
+        $fullPath = realpath($baseDir . DIRECTORY_SEPARATOR . $relative);
+        if ($fullPath === false || !is_file($fullPath)) {
+            return null;
+        }
+
+        if (!str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+
+        return $fullPath;
     }
 
     /**

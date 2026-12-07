@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TuskPress\Theme;
 
 use Tusk\Contracts\Attributes\Service;
+
 /**
  * ThemeLoader — Loads the current theme's functions.php (if it exists).
  */
@@ -18,19 +19,29 @@ class ThemeLoader
 
     public function loadActiveTheme(): void
     {
-        $theme = $this->optionRepo->get('template', 'twentytwentyfour');
+        $theme = (string) $this->optionRepo->get('template', 'tusk-modern');
         $this->loadTheme($theme);
     }
 
     public function loadTheme(string $theme): void
     {
-        $themePath = WP_CONTENT_DIR . '/themes/' . $theme;
+        if (preg_match('/\A[a-zA-Z0-9_-]+\z/', $theme) !== 1) {
+            return;
+        }
 
-        if (file_exists($themePath . '/functions.php')) {
-            // In persistent mode, functions.php must be safe to load multiple times?
-            // No, ideally we load it once in the bootstrap or hook.
-            // To maintain wp compatibility, we load via include_once
-            include_once $themePath . '/functions.php';
+        $themesRoot = realpath(WP_CONTENT_DIR . '/themes');
+        if ($themesRoot === false) {
+            return;
+        }
+
+        $themePath = realpath($themesRoot . DIRECTORY_SEPARATOR . $theme);
+        if ($themePath === false || !is_dir($themePath) || !str_starts_with($themePath, $themesRoot . DIRECTORY_SEPARATOR)) {
+            return;
+        }
+
+        $functionsFile = $themePath . DIRECTORY_SEPARATOR . 'functions.php';
+        if (is_file($functionsFile)) {
+            include_once $functionsFile;
         }
     }
 }

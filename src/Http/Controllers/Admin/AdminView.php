@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace TuskPress\Http\Controllers\Admin;
 
+use TuskPress\Http\Middleware\CsrfMiddleware;
+
 class AdminView
 {
     public static function render(string $title, string $contentHtml, string $siteName = 'TuskPress', string $username = 'Administrator'): string
     {
-        $initials = self::initial($username);
+        $initials = htmlspecialchars(self::initial($username), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $titleEsc = htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $siteNameEsc = htmlspecialchars($siteName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $usernameEsc = htmlspecialchars($username, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $csrfField = CsrfMiddleware::field();
 
         return <<<HTML
         <!DOCTYPE html>
@@ -16,7 +22,7 @@ class AdminView
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>{$title} &lsaquo; {$siteName}</title>
+            <title>{$titleEsc} &lsaquo; {$siteNameEsc}</title>
             <link rel="preconnect" href="https://fonts.googleapis.com">
             <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
             <!-- Glassmorphism & Premium Dark Mode Styles -->
@@ -207,7 +213,7 @@ class AdminView
             <aside class="sidebar">
                 <div class="sidebar-logo">
                     <h1>Tusk<span>Press</span></h1>
-                    <p>{$siteName}</p>
+                    <p>{$siteNameEsc}</p>
                 </div>
                 <nav class="sidebar-nav">
                     <div class="nav-section">Main</div>
@@ -249,18 +255,21 @@ class AdminView
                     <div class="user-info">
                         <div class="user-avatar">{$initials}</div>
                         <div>
-                            <div class="user-name">{$username}</div>
+                            <div class="user-name">{$usernameEsc}</div>
                             <div class="user-role">Administrator</div>
                         </div>
                     </div>
-                    <a href="/wp-admin/logout" class="logout-btn">← Logout</a>
+                    <form method="POST" action="/wp-admin/logout" style="margin:0;">
+                        {$csrfField}
+                        <button type="submit" class="logout-btn" style="width:100%;cursor:pointer;">← Logout</button>
+                    </form>
                 </div>
             </aside>
 
             <!-- MAIN -->
             <main class="main">
                 <div class="topbar">
-                    <div class="topbar-title">{$title}</div>
+                    <div class="topbar-title">{$titleEsc}</div>
                     <div class="topbar-actions">
                         <a href="/wp-admin/post-new" class="btn btn-primary">+ New Post</a>
                         <a href="/" class="btn btn-ghost" target="_blank">View Site ↗</a>
@@ -355,7 +364,10 @@ class AdminView
                     }
                     const toast = document.createElement('div');
                     toast.className = 'toast';
-                    toast.innerHTML = '<span>🚀</span> ' + message;
+                    const icon = document.createElement('span');
+                    icon.textContent = '🚀 ';
+                    toast.appendChild(icon);
+                    toast.appendChild(document.createTextNode(String(message ?? '')));
                     window.toastContainer.appendChild(toast);
                     setTimeout(() => {
                         toast.classList.add('hide');
