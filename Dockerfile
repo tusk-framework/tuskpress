@@ -4,7 +4,7 @@ FROM ghcr.io/roadrunner-server/roadrunner:2025.1.15 AS roadrunner
 
 FROM composer:2 AS composer
 
-FROM php:8.3-cli-bookworm
+FROM php:8.6-cli-bookworm
 
 COPY --from=tusk-engine /usr/local/bin/tusk /usr/local/bin/tusk
 COPY --from=roadrunner /usr/bin/rr /usr/bin/rr
