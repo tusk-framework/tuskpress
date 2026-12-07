@@ -121,12 +121,6 @@ parameters:
 			path: src/Http/Controllers/Admin/AdminDashboardController.php
 
 		-
-			message: '#^Parameter \#1 \$path of function basename expects string, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Http/Controllers/Admin/AdminMediaController.php
-
-		-
 			message: '#^Parameter \#1 \$value of class TuskPress\\Domain\\User\\UserId constructor expects int, int\|string given\.$#'
 			identifier: argument.type
 			count: 1
@@ -169,64 +163,10 @@ parameters:
 			path: src/Http/Controllers/Admin/AdminPostController.php
 
 		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminSettingsController\:\:index\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 2
-			path: src/Http/Controllers/Admin/AdminSettingsController.php
-
-		-
 			message: '#^Cannot access offset ''theme'' on array\|object\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: src/Http/Controllers/Admin/AdminThemeController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminThemeController\:\:activate\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 2
-			path: src/Http/Controllers/Admin/AdminThemeController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminThemeController\:\:customize\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 2
-			path: src/Http/Controllers/Admin/AdminThemeController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminThemeController\:\:index\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 2
-			path: src/Http/Controllers/Admin/AdminThemeController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminUserController\:\:create\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 3
-			path: src/Http/Controllers/Admin/AdminUserController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminUserController\:\:delete\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 2
-			path: src/Http/Controllers/Admin/AdminUserController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminUserController\:\:edit\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 4
-			path: src/Http/Controllers/Admin/AdminUserController.php
-
-		-
-			message: '#^Method TuskPress\\Http\\Controllers\\Admin\\AdminUserController\:\:index\(\) should return Tusk\\Web\\Http\\Response but returns Psr\\Http\\Message\\ResponseInterface\.$#'
-			identifier: return.type
-			count: 2
-			path: src/Http/Controllers/Admin/AdminUserController.php
-
-		-
-			message: '#^Parameter \$id of static method TuskPress\\Domain\\User\\User\:\:create\(\) expects TuskPress\\Domain\\User\\UserId, null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Http/Controllers/Admin/AdminUserController.php
 
 		-
 			message: '#^Property TuskPress\\Http\\Controllers\\Admin\\InstallController\:\:\$eventDispatcher is never read, only written\.$#'

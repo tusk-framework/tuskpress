@@ -101,7 +101,7 @@ class AdminPostController
         $type = PostType::tryFrom($request->query['post_type'] ?? 'post') ?? PostType::Post;
         
         $siteName = $this->optionRepo->get('blogname', 'TuskPress');
-        $username = $user->getDisplayName();
+        $username = $user->displayName;
         
         return Response::html($this->renderEditor(null, $type, $siteName, $username));
     }
@@ -127,7 +127,7 @@ class AdminPostController
         if (!$post) {
             return Response::redirect('/wp-admin/edit');
         }
-        if ($post->authorId->value !== $user->id?->value && !$user->can('edit_others_posts')) {
+        if ($post->authorId?->value !== $user->id?->value && !$user->can('edit_others_posts')) {
             return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
@@ -171,7 +171,7 @@ class AdminPostController
         if ($postId > 0) {
             $existing = $this->postRepository->findById(new PostId($postId));
             if ($existing) {
-                if ($existing->authorId->value !== $userId->value && !$user->can('edit_others_posts')) {
+                if ($existing->authorId?->value !== $userId->value && !$user->can('edit_others_posts')) {
                     return Response::html('<h1>403 Forbidden</h1>', 403);
                 }
                 $existing->title = $title;
@@ -224,7 +224,7 @@ class AdminPostController
         if ($postId > 0) {
             $existing = $this->postRepository->findById(new PostId($postId));
             if ($existing !== null) {
-                if ($existing->authorId->value !== $user->id?->value && !$user->can('delete_others_posts')) {
+                if ($existing->authorId?->value !== $user->id?->value && !$user->can('delete_others_posts')) {
                     return Response::html('<h1>403 Forbidden</h1>', 403);
                 }
                 $this->postRepository->trash(new PostId($postId));

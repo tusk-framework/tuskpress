@@ -29,15 +29,16 @@ class ThemeEngine
     ) {
         $rawTheme = (string) $this->optionRepository->get('template', 'tusk-modern');
         $this->themeName = $this->sanitizeThemeName($rawTheme);
-        $themesRoot = realpath(WP_CONTENT_DIR . '/themes');
+        $themesDir = WP_CONTENT_DIR . '/themes';
+        $themesRoot = realpath($themesDir);
         $resolvedThemeDir = $themesRoot !== false
             ? realpath($themesRoot . DIRECTORY_SEPARATOR . $this->themeName)
             : false;
 
-        if ($resolvedThemeDir !== false && $themesRoot !== false && is_dir($resolvedThemeDir) && str_starts_with($resolvedThemeDir, $themesRoot . DIRECTORY_SEPARATOR)) {
+        if ($resolvedThemeDir !== false && is_dir($resolvedThemeDir) && str_starts_with($resolvedThemeDir, $themesRoot . DIRECTORY_SEPARATOR)) {
             $this->themeDir = $resolvedThemeDir;
         } else {
-            $this->themeDir = WP_CONTENT_DIR . '/themes/tusk-modern';
+            $this->themeDir = $themesDir . '/tusk-modern';
         }
 
         $functionsFile = $this->themeDir . '/functions.php';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TuskPress\Http\Controllers\Admin;
 
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Security\Attribute\Authenticated;
 use Tusk\Contracts\Attributes\Service;
 use Tusk\Web\Attribute\Route;
@@ -15,6 +16,7 @@ use TuskPress\Infrastructure\Persistence\MySqlUserRepository;
 use TuskPress\Domain\User\User;
 use TuskPress\Domain\User\UserId;
 use TuskPress\Domain\User\UserRole;
+use TuskPress\Http\Middleware\CsrfMiddleware;
 
 #[Service(scope: 'request')]
 #[Authenticated]
@@ -28,15 +30,19 @@ class AdminUserController
     ) {}
 
     #[Route('/wp-admin/users', methods: ['GET'])]
-    public function index(Request $request): Response
+    public function index(Request $request): ResponseInterface
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $currentUser = $this->guard->user();
+        if (!$currentUser instanceof User || !$currentUser->can('manage_options')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
 
         $users = $this->userRepository->findAll(50, 1);
         $usersHtml = '';
-        $currentUser = $this->guard->user();
+        $csrfField = CsrfMiddleware::field();
 
         foreach ($users as $u) {
             $roleLabel = match($u->role->value) {
@@ -46,10 +52,14 @@ class AdminUserController
                 default         => '<span class="badge badge-gray">' . ucfirst($u->role->value) . '</span>',
             };
 
-            $isSelf = $currentUser && (string)$currentUser->getIdentifier() === (string)$u->idValue;
+            $isSelf = (string)$currentUser->getIdentifier() === (string)$u->idValue;
+            $loginEsc = htmlspecialchars($u->login, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $emailEsc = htmlspecialchars($u->email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $displayNameEsc = htmlspecialchars($u->displayName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             
             $deleteForm = $isSelf ? '' : <<<HTML
                 <form method="POST" action="/wp-admin/user-delete" style="display:inline;" data-confirm="Are you sure you want to delete this user?">
+                    {$csrfField}
                     <input type="hidden" name="id" value="{$u->idValue}">
                     <button type="submit" class="btn btn-ghost" style="padding: 6px 12px; font-size: 12px; color: #ef4444; border-color: rgba(239,68,68,0.2);">Delete</button>
                 </form>
@@ -61,12 +71,12 @@ class AdminUserController
                     <div style="display:flex; align-items:center; gap:12px;">
                         <img src="{$u->getAvatar(40)}" style="width:40px; height:40px; border-radius:10px;" alt="">
                         <div>
-                            <div style="font-weight:600; color:#fff;">{$u->login}</div>
-                            <div style="font-size:12px; color:var(--text-muted);">{$u->email}</div>
+                            <div style="font-weight:600; color:#fff;">{$loginEsc}</div>
+                            <div style="font-size:12px; color:var(--text-muted);">{$emailEsc}</div>
                         </div>
                     </div>
                 </td>
-                <td>{$u->displayName}</td>
+                <td>{$displayNameEsc}</td>
                 <td>{$roleLabel}</td>
                 <td>
                     <div style="display:flex; gap: 8px;">
@@ -114,11 +124,17 @@ class AdminUserController
     }
 
     #[Route('/wp-admin/user-new', methods: ['GET', 'POST'])]
-    public function create(Request $request): Response
+    public function create(Request $request): ResponseInterface
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
+        $currentUser = $this->guard->user();
+        if (!$currentUser instanceof User || !$currentUser->can('manage_options')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
+        }
+
+        $csrfField = CsrfMiddleware::field();
 
         $alert = '';
         if ($request->method === 'POST') {
@@ -153,6 +169,7 @@ class AdminUserController
             </div>
             <div class="card-body">
                 <form method="POST" action="/wp-admin/user-new" style="max-width: 500px;">
+                    {$csrfField}
                     <div class="form-group">
                         <label class="form-label">Username (Login) *</label>
                         <input type="text" name="user_login" class="form-control" required>
@@ -189,10 +206,14 @@ class AdminUserController
     }
 
     #[Route('/wp-admin/user-edit', methods: ['GET', 'POST'])]
-    public function edit(Request $request): Response
+    public function edit(Request $request): ResponseInterface
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
+        }
+        $currentUser = $this->guard->user();
+        if (!$currentUser instanceof User || !$currentUser->can('manage_options')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         $id = (int) ($request->getQueryParams()['id'] ?? 0);
@@ -225,27 +246,32 @@ class AdminUserController
         $isAuthor = $user->role->value === 'author' ? 'selected' : '';
         $isEditor = $user->role->value === 'editor' ? 'selected' : '';
         $isAdmin = $user->role->value === 'administrator' ? 'selected' : '';
+        $loginEsc = htmlspecialchars($user->login, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $emailEsc = htmlspecialchars($user->email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $displayNameEsc = htmlspecialchars($user->displayName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $csrfField = CsrfMiddleware::field();
 
         $contentHtml = <<<HTML
         {$alert}
         <div class="card">
             <div class="card-header">
-                <div class="card-title">Edit User: {$user->login}</div>
+                <div class="card-title">Edit User: {$loginEsc}</div>
             </div>
             <div class="card-body">
                 <form method="POST" action="/wp-admin/user-edit?id={$id}" style="max-width: 500px;">
+                    {$csrfField}
                     <div class="form-group">
                         <label class="form-label">Username (Login)</label>
-                        <input type="text" class="form-control" value="{$user->login}" disabled>
+                        <input type="text" class="form-control" value="{$loginEsc}" disabled>
                         <div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">Usernames cannot be changed.</div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Email *</label>
-                        <input type="email" name="user_email" class="form-control" value="{$user->email}" required>
+                        <input type="email" name="user_email" class="form-control" value="{$emailEsc}" required>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Display Name</label>
-                        <input type="text" name="display_name" class="form-control" value="{$user->displayName}">
+                        <input type="text" name="display_name" class="form-control" value="{$displayNameEsc}">
                     </div>
                     <div class="form-group">
                         <label class="form-label">New Password (leave blank to not change)</label>
@@ -271,10 +297,14 @@ class AdminUserController
     }
 
     #[Route('/wp-admin/user-delete', methods: ['POST'])]
-    public function delete(Request $request): Response
+    public function delete(Request $request): ResponseInterface
     {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
+        }
+        $currentUser = $this->guard->user();
+        if (!$currentUser instanceof User || !$currentUser->can('manage_options')) {
+            return Response::html('<h1>403 Forbidden</h1>', 403);
         }
 
         $id = (int) ($request->getParsedBody()['id'] ?? 0);

@@ -10,6 +10,7 @@ use Tusk\Security\Attribute\Authenticated;
 use Tusk\Contracts\Attributes\Service;
 use Tusk\Web\Attribute\Route;
 use Tusk\Web\Attribute\Controller;
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Web\Http\Request;
 use Tusk\Web\Http\Response;
 use TuskPress\Domain\User\User;
@@ -24,7 +25,7 @@ class AdminThemeController {
     ) {}
 
     #[Route('/wp-admin/themes', methods: ['GET'])]
-    public function index(Request $request): Response {
+    public function index(Request $request): ResponseInterface {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
@@ -77,7 +78,7 @@ class AdminThemeController {
     }
 
     #[Route('/wp-admin/themes/activate', methods: ['POST'])]
-    public function activate(Request $request): Response {
+    public function activate(Request $request): ResponseInterface {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }
@@ -91,7 +92,10 @@ class AdminThemeController {
             if (preg_match('/\A[a-zA-Z0-9_-]+\z/', $theme) !== 1) {
                 return Response::html('<h1>400 Bad Request</h1><p>Invalid theme name.</p>', 400);
             }
-            $themesRoot = realpath(WP_CONTENT_DIR . '/themes');
+            $themesBase = defined('WP_CONTENT_DIR')
+                ? (string) constant('WP_CONTENT_DIR') . '/themes'
+                : dirname(__DIR__, 4) . '/public/wp-content/themes';
+            $themesRoot = realpath($themesBase);
             $themeDir = $themesRoot !== false ? realpath($themesRoot . DIRECTORY_SEPARATOR . $theme) : false;
             if ($themesRoot === false || $themeDir === false || !is_dir($themeDir) || !str_starts_with($themeDir, $themesRoot . DIRECTORY_SEPARATOR)) {
                 return Response::html('<h1>400 Bad Request</h1><p>Theme not found.</p>', 400);
@@ -104,7 +108,7 @@ class AdminThemeController {
     }
 
     #[Route('/wp-admin/customize', methods: ['GET'])]
-    public function customize(Request $request): Response {
+    public function customize(Request $request): ResponseInterface {
         if (!$this->guard->check()) {
             return Response::redirect('/wp-login');
         }

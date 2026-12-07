@@ -10,6 +10,7 @@ use Tusk\Security\Attribute\Authenticated;
 use Tusk\Contracts\Attributes\Service;
 use Tusk\Web\Attribute\Route;
 use Tusk\Web\Attribute\Controller;
+use Psr\Http\Message\ResponseInterface;
 use Tusk\Web\Http\Request;
 use Tusk\Web\Http\Response;
 use TuskPress\Domain\User\User;
@@ -24,7 +25,7 @@ class AdminSettingsController {
     ) {}
 
     #[Route('/wp-admin/options-general', methods: ['GET', 'POST'])]
-    public function index(Request $request): Response {
+    public function index(Request $request): ResponseInterface {
         $user = $this->sessionGuard->user();
         if (!$user instanceof User || !$user->can('manage_options')) {
             return Response::html('<h1>403 Forbidden</h1>', 403);
@@ -88,7 +89,7 @@ class AdminSettingsController {
         </div>
         HTML;
 
-        $username = $user->getDisplayName();
+        $username = $user->displayName;
 
         return Response::html(AdminView::render('General Settings', $contentHtml, $siteName, $username));
     }
