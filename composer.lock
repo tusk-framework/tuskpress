@@ -5348,16 +5348,16 @@
         },
         {
             "name": "tusk-framework/framework",
-            "version": "v1.0.0",
+            "version": "v1.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tusk-framework/tusk-framework.git",
-                "reference": "7d11278907b9149d26ddf20477a009f5428b48dd"
+                "reference": "cae5f9f0064c3a21d057e62e507744d0889a23b7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tusk-framework/tusk-framework/zipball/7d11278907b9149d26ddf20477a009f5428b48dd",
-                "reference": "7d11278907b9149d26ddf20477a009f5428b48dd",
+                "url": "https://api.github.com/repos/tusk-framework/tusk-framework/zipball/cae5f9f0064c3a21d057e62e507744d0889a23b7",
+                "reference": "cae5f9f0064c3a21d057e62e507744d0889a23b7",
                 "shasum": ""
             },
             "require": {
@@ -5444,9 +5444,10 @@
             ],
             "support": {
                 "issues": "https://github.com/tusk-framework/tusk-framework/issues",
-                "source": "https://github.com/tusk-framework/tusk-framework/tree/v1.0.0"
+                "source": "https://github.com/tusk-framework/tusk-framework/tree/v1.2.0"
             },
-            "time": "2026-10-11T00:41:13+00:00"
+            "time": "2026-12-07T04:55:32+00:00",
+            "published-time": "2026-12-07T04:57:05+00:00"
         }
     ],
     "packages-dev": [
@@ -7295,5 +7296,5 @@
     "platform-overrides": {
         "php": "8.2.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

@@ -1,4 +1,4 @@
-FROM ghcr.io/tusk-framework/tusk-engine:v0.3.4 AS tusk-engine
+FROM ghcr.io/tusk-framework/tusk-engine:v0.3.5 AS tusk-engine
 
 FROM ghcr.io/roadrunner-server/roadrunner:2025.1.15 AS roadrunner
 
